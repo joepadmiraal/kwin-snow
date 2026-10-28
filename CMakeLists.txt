@@ -109,6 +109,13 @@ if(KWin_VERSION VERSION_LESS 6.7.0)
     target_compile_definitions(snow PRIVATE SNOW_KWIN_PREPAINT_HAS_PRESENT_TIME)
 endif()
 
+# KWin 6.8 made paintScreen and paintWindow return bool ([[nodiscard]]): false
+# says the frame is being discarded, as on a GPU reset, and nothing more should
+# be drawn into it.
+if(NOT KWin_VERSION VERSION_LESS 6.8.0)
+    target_compile_definitions(snow PRIVATE SNOW_KWIN_PAINT_RETURNS_BOOL)
+endif()
+
 # CTest defines BUILD_TESTING, defaulting to ON. Qt6::Test is only looked for
 # when it is actually going to be used, so building the effect never needs it.
 include(CTest)

@@ -277,8 +277,9 @@ void SnowEffect::prePaintScreen(KWin::ScreenPrePaintData &data)
     prePaintScreen(data, monotonicMilliseconds());
 }
 
-void SnowEffect::paintScreen(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport,
-                             int mask, const KWinRegion &region, KWinOutput *screen)
+SnowEffect::PaintResult SnowEffect::paintScreen(const KWin::RenderTarget &renderTarget,
+                                                const KWin::RenderViewport &viewport, int mask,
+                                                const KWinRegion &region, KWinOutput *screen)
 {
     // The ground Catcher is per output, and its Cap goes down in paintWindow,
     // which is not told which output it is painting; prePaintScreen kept it.
@@ -300,7 +301,18 @@ void SnowEffect::paintScreen(const KWin::RenderTarget &renderTarget, const KWin:
     // enabled Catcher class is Solid, so no Flake is ever behind a window to
     // begin with (ADR-0003). The Caps are drawn from inside this call, each in
     // its own Catcher's pass.
+    //
+    // KWin 6.8 marks paintScreen() [[nodiscard]] and uses the return value to
+    // detect GPU resets: if a downstream effect reports failure the frame is
+    // being discarded and drawing into it would be wasted work (and might leave
+    // GL state dirty).
+#ifdef SNOW_KWIN_PAINT_RETURNS_BOOL
+    if (!KWin::effects->paintScreen(renderTarget, viewport, mask, region, screen)) {
+        return false;
+    }
+#else
     KWin::effects->paintScreen(renderTarget, viewport, mask, region, screen);
+#endif
 
     // The Flakes of this output and no others. A Flake belongs to one Snowfall
     // for the whole of its life and never crosses to another (spec: Rendering),
@@ -309,6 +321,10 @@ void SnowEffect::paintScreen(const KWin::RenderTarget &renderTarget, const KWin:
         m_flakePainter->paint(renderTarget, viewport, snowfall->flakes(),
                               m_settings.flakeStyle, m_paintedRegion);
     }
+
+#ifdef SNOW_KWIN_PAINT_RETURNS_BOOL
+    return true;
+#endif
 }
 
 void SnowEffect::keepCapUnoccluded(KWin::EffectWindow *w, KWin::WindowPrePaintData &data)
@@ -351,12 +367,19 @@ void SnowEffect::paintWindow(const KWin::RenderTarget &renderTarget, const KWin:
                              KWin::EffectWindow *w, int mask, QRegion region,
                              KWin::WindowPaintData &data)
 #else
-void SnowEffect::paintWindow(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport,
-                             KWin::EffectWindow *w, int mask, const KWinRegion &region,
-                             KWin::WindowPaintData &data)
+SnowEffect::PaintResult SnowEffect::paintWindow(const KWin::RenderTarget &renderTarget,
+                                                const KWin::RenderViewport &viewport,
+                                                KWin::EffectWindow *w, int mask, const KWinRegion &region,
+                                                KWin::WindowPaintData &data)
 #endif
 {
+#ifdef SNOW_KWIN_PAINT_RETURNS_BOOL
+    if (!KWin::effects->paintWindow(renderTarget, viewport, w, mask, region, data)) {
+        return false;
+    }
+#else
     KWin::effects->paintWindow(renderTarget, viewport, w, mask, region, data);
+#endif
 
     // The ground's Cap lies on the desktop: over the wallpaper and under every
     // window. The wallpaper is itself a window -- plasmashell's desktop window,
@@ -382,6 +405,10 @@ void SnowEffect::paintWindow(const KWin::RenderTarget &renderTarget, const KWin:
                             viewport.projectionMatrix() * data.toMatrix(viewport.scale()),
                             *catcher, m_settings, data.opacity(), m_paintedRegion);
     }
+
+#ifdef SNOW_KWIN_PAINT_RETURNS_BOOL
+    return true;
+#endif
 }
 
 const Catcher *SnowEffect::cappedCatcher(KWin::EffectWindow *window) const

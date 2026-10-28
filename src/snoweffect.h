@@ -51,6 +51,16 @@ class SnowEffect : public KWin::Effect
     Q_OBJECT
 
 public:
+    /**
+     * What paintScreen and paintWindow return: from KWin 6.8 whether the frame
+     * was painted, before that nothing (SNOW_KWIN_PAINT_RETURNS_BOOL).
+     */
+#ifdef SNOW_KWIN_PAINT_RETURNS_BOOL
+    using PaintResult = bool;
+#else
+    using PaintResult = void;
+#endif
+
     SnowEffect();
     ~SnowEffect() override;
 
@@ -108,9 +118,12 @@ public:
      * @a region is in device pixels from KWin 6.6 and in global logical ones
      * before it; paintRegion() turns either into device pixels, which is all
      * anything past this call is handed.
+     *
+     * From KWin 6.8 this reports whether the frame was painted at all, which is
+     * what PaintResult is; before that it returns nothing.
      */
-    void paintScreen(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport,
-                     int mask, const KWinRegion &region, KWinOutput *screen) override;
+    PaintResult paintScreen(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport,
+                            int mask, const KWinRegion &region, KWinOutput *screen) override;
 
     /**
      * Stops the window about to be painted from claiming to be opaque up to
@@ -154,9 +167,9 @@ public:
                      KWin::EffectWindow *w, int mask, QRegion region,
                      KWin::WindowPaintData &data) override;
 #else
-    void paintWindow(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport,
-                     KWin::EffectWindow *w, int mask, const KWinRegion &region,
-                     KWin::WindowPaintData &data) override;
+    PaintResult paintWindow(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport,
+                            KWin::EffectWindow *w, int mask, const KWinRegion &region,
+                            KWin::WindowPaintData &data) override;
 #endif
 
     /**
