@@ -31,6 +31,24 @@ enum class CatcherClass {
     Ground,
 };
 
+/**
+ * One Column of snow a moving window has left behind: it slid off the trailing
+ * edge and is falling now (Catcher::shed).
+ *
+ * In global logical pixels, like everything a Snowfall works in, so the
+ * Snowfall that turns it into Flakes needs nothing else from the Catcher.
+ */
+struct ShedSnow {
+    /** The middle of the Column, past the Catcher's edge. */
+    qreal x = 0;
+    /** The Catcher's top edge: the snow stood from here up to depth above it. */
+    qreal top = 0;
+    /** How deep the Column was, in logical pixels. */
+    qreal depth = 0;
+    /** The sideways speed the snow leaves with, in logical px/s. */
+    qreal drift = 0;
+};
+
 /** The class name as it appears in logs and, later, in configuration keys. */
 QString catcherClassName(CatcherClass catcherClass);
 
@@ -90,6 +108,11 @@ public:
     /**
      * Follow the catching surface. A move leaves the Snowline untouched; a
      * change of width re-spans it, anchored at the left edge (ADR-0001).
+     *
+     * A move is also remembered, as sideways travel for shed() to read on the
+     * next frame. A change of width is not a move -- a resize from the left
+     * edge moves the left edge without throwing anything -- so it forgets
+     * whatever travel there was instead.
      */
     void setGeometry(const QRectF &geometry);
 
@@ -181,6 +204,24 @@ public:
      */
     qreal surfaceAt(int column) const;
 
+    /**
+     * Lose the snow a quick sideways move throws off, over the frame of
+     * @a delta seconds that the travel since the last call happened in.
+     *
+     * Snow sits on a window by friction. Moved gently, the window carries its
+     * snow with it; moved faster than s_shedSpeed, the window gets out from
+     * under part of it, so the Snowline slips toward the trailing edge -- the
+     * right edge of a window moving left, and the other way round -- and the
+     * Columns that slip past that edge fall off. What fell is returned, for the
+     * Snowfall of this Catcher's output to turn into Flakes.
+     *
+     * Windows only: a Panel does not get flung about, and the ground never
+     * moves. Nothing at all with `shakeOffSnow` off, and nothing for a move so
+     * fast it can only be a jump -- a window sent to another output, which was
+     * never carrying its snow anywhere.
+     */
+    QList<ShedSnow> shed(qreal delta, const Settings &settings);
+
     /** Land @a mass logical pixels of snow in @a column. */
     void deposit(int column, qreal mass, const Settings &settings);
 
@@ -206,6 +247,16 @@ private:
     QRectF m_geometry;
     Snowline m_snowline;
     bool m_concealed = false;
+
+    /** Sideways travel since shed() last ran, in logical pixels; negative is left. */
+    qreal m_travel = 0;
+
+    /**
+     * How far the Snowline has slipped, in logical pixels, that has not yet
+     * come to a whole Column. Without it a slip under a Column a frame would
+     * round to nothing every frame and a moderately quick drag never shed.
+     */
+    qreal m_slip = 0;
 };
 
 } // namespace Snow

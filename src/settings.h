@@ -100,6 +100,16 @@ struct Settings
     bool flakesInFrontOfWindows = true;
 
     /**
+     * Whether a window moved quickly sideways loses some of its snow off the
+     * trailing edge: the right edge of a window flung left, the left edge of
+     * one flung right. What comes off falls as Flakes, and lands on whatever
+     * is below like any other (Catcher::shed).
+     *
+     * Off, a window carries its snow wherever it is moved, at any speed.
+     */
+    bool shakeOffSnow = true;
+
+    /**
      * How deep a Column may get, in logical pixels. Snow that would go over the
      * cap is discarded, not shed onto whatever is below (spec: Model).
      *

@@ -257,6 +257,14 @@ QWidget *ConfigModule::buildAdvancedTab(QWidget *parent)
                              "out below. Either way the snow that settles is the same."));
     form->addRow(i18n("Blown snow:"), inFront);
 
+    auto *shakeOff = new QCheckBox(i18n("Falls off quickly moved windows"), page);
+    shakeOff->setObjectName(boundName(QStringLiteral("shakeOffSnow")));
+    shakeOff->setToolTip(i18n("Fling a window sideways and some of the snow on it slides off the "
+                              "trailing edge: off the right when it moves left, off the left when it "
+                              "moves right. Switch this off and windows keep their snow however fast "
+                              "they are moved."));
+    form->addRow(i18n("Moving windows:"), shakeOff);
+
     auto *maxDepth = new QSpinBox(page);
     maxDepth->setObjectName(boundName(QStringLiteral("maxDepth")));
     applySchemaRange(maxDepth, QStringLiteral("maxDepth"));

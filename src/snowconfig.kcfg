@@ -90,6 +90,12 @@
       <default>true</default>
     </entry>
 
+    <!-- Whether a window moved quickly sideways loses snow off its trailing
+         edge. See Snow::Settings::shakeOffSnow and Snow::Catcher::shed. -->
+    <entry name="shakeOffSnow" type="Bool">
+      <default>true</default>
+    </entry>
+
     <!-- Logical pixels, never device ones (ADR-0001). -->
     <entry name="maxDepth" type="Int">
       <default>8</default>

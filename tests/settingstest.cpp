@@ -136,6 +136,7 @@ void SettingsTest::theSchemaIsTheSpecsTwoTables()
         QStringLiteral("fallSpeed"),
         QStringLiteral("windStrength"),
         QStringLiteral("flakesInFrontOfWindows"),
+        QStringLiteral("shakeOffSnow"),
         QStringLiteral("maxDepth"),
         QStringLiteral("meltRate"),
         QStringLiteral("frameRateCap"),
@@ -172,6 +173,7 @@ void SettingsTest::everyDefaultIsTheStructsDefault()
     QCOMPARE(defaultOf("fallSpeed").toInt(), settings.fallSpeed);
     QCOMPARE(defaultOf("windStrength").toInt(), settings.windStrength);
     QCOMPARE(defaultOf("flakesInFrontOfWindows"), boolText(settings.flakesInFrontOfWindows));
+    QCOMPARE(defaultOf("shakeOffSnow"), boolText(settings.shakeOffSnow));
     QCOMPARE(defaultOf("maxDepth").toInt(), settings.maxDepth);
     QCOMPARE(defaultOf("meltRate").toDouble(), settings.meltRate);
     QCOMPARE(defaultOf("frameRateCap").toInt(), settings.frameRateCap);

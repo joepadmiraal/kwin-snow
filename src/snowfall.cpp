@@ -98,6 +98,21 @@ static constexpr qreal s_flakeMass = 1.0;
 static constexpr qreal s_farMassFactor = 0.45;
 static constexpr qreal s_massFactorRange = 0.9;
 
+// How many Flakes a Column of shed snow comes apart into, per logical pixel of
+// its depth. One landing is worth about a pixel of depth to its Column, so 1
+// would put back as many Flakes as went into the pile; more than that reads as
+// a pile breaking up rather than a few flakes blowing off, which is the point.
+// The extra snow is not snow from nowhere for long: shed Flakes are over the
+// population target, so the sky gives them back as they land.
+static constexpr qreal s_shedFlakesPerDepth = 2.5;
+
+// How fast a shed Flake loses the sideways speed it was thrown with, as a rate
+// per second: most of it is gone in the first second of the fall.
+static constexpr qreal s_driftDrag = 1.6;
+
+// Below this a drift is not worth carrying, in logical px/s.
+static constexpr qreal s_driftFloor = 1.0;
+
 // How many Flakes describe() spells out. Enough to watch a few positions move
 // between one dump and the next.
 static constexpr int s_describedFlakes = 3;
@@ -179,7 +194,13 @@ void Snowfall::step(qreal delta, qreal elapsed, const QList<Catcher *> &catchers
         const qreal carried = gust * (s_windResponseFloor + s_windResponseRange * flake.windResponse);
         const qreal sway = std::sin(elapsed * flake.swayFrequency + flake.swayPhase)
             * flake.swayAmplitude * s_swaySpeed;
-        flake.x += (carried + sway) * delta;
+        flake.x += (carried + sway + flake.drift) * delta;
+        if (flake.drift != 0) {
+            flake.drift *= std::exp(-s_driftDrag * delta);
+            if (std::abs(flake.drift) < s_driftFloor) {
+                flake.drift = 0;
+            }
+        }
 
         flake.rotation += flake.rotationSpeed * delta;
 
@@ -290,6 +311,29 @@ bool Snowfall::land(Flake &flake) const
     return false;
 }
 
+void Snowfall::shed(const QList<ShedSnow> &snow)
+{
+    for (const ShedSnow &column : snow) {
+        // A fraction of a Flake is a chance of one, so a thin Cap still sheds.
+        const int count = int(column.depth * s_shedFlakesPerDepth + random());
+        for (int index = 0; index < count && m_flakes.size() < s_maximumFlakes; ++index) {
+            Flake flake;
+            respawn(flake, Entry::Scattered);
+
+            // From somewhere in the Column as it stood: across its width, and
+            // anywhere between the window's top edge and the top of the snow.
+            flake.x = column.x + (random() - 0.5) * Snowline::columnWidth;
+            flake.y = column.top - random() * column.depth;
+            flake.previousY = flake.y;
+
+            // Not all of it at the one speed, or it falls as a sheet.
+            flake.drift = column.drift * (0.6 + 0.8 * random());
+
+            m_flakes.append(flake);
+        }
+    }
+}
+
 void Snowfall::fill()
 {
     const int target = targetFlakeCount();
@@ -342,6 +386,9 @@ void Snowfall::respawn(Flake &flake, Entry entry)
 
     // Wherever it was, it was not behind anything up here.
     flake.covered = false;
+
+    // Nor still being thrown: a new Flake answers to the wind alone.
+    flake.drift = 0;
 
     // The prototype's spread, which is wide enough that no two Flakes read as
     // copies and narrow enough that none of them reads as wrong.

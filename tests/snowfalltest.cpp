@@ -150,6 +150,8 @@ private Q_SLOTS:
     void snowMeltsAwayOnceItStopsFalling();
 
     void aGroundAcrossTheTopWouldTakeTheWholeSnowfall();
+
+    void shedSnowIsThrownAndThenFalls();
 };
 
 void SnowfallTest::populationIsPerUnitArea()
@@ -1096,6 +1098,42 @@ void SnowfallTest::aGroundAcrossTheTopWouldTakeTheWholeSnowfall()
                                 .arg(flake.y)
                                 .arg(external.bottom())));
     }
+}
+
+void SnowfallTest::shedSnowIsThrownAndThenFalls()
+{
+    // Still air, so anything sideways is the throw.
+    const Settings config = settings(1, 5, 0);
+    Snowfall snowfall(s_output, config, s_seed);
+    const int before = snowfall.flakes().size();
+
+    // A Column 8 px deep, off the right edge of a window flung left.
+    snowfall.shed({ShedSnow{2400, 500, 8, -900}});
+    const int added = snowfall.flakes().size() - before;
+    QVERIFY2(added >= 20 && added <= 21, qPrintable(QString::number(added)));
+
+    for (const Flake &flake : snowfall.flakes().mid(before)) {
+        QVERIFY(std::abs(flake.x - 2400) <= 2.5);
+        QVERIFY(flake.y <= 500 && flake.y >= 492);
+        QVERIFY(flake.drift < 0);
+    }
+
+    // Half a second on they have gone left, and down, and lost most of the
+    // throw. They are still the only Flakes with a drift -- though not
+    // necessarily at the end of the list, which attrition reorders -- and none
+    // of them has landed or respawned: the floor is 500 px down.
+    run(snowfall, 0.5);
+    int thrown = 0;
+    for (const Flake &flake : snowfall.flakes()) {
+        if (flake.drift == 0) {
+            continue;
+        }
+        ++thrown;
+        QVERIFY(flake.x < 2400 - 100);
+        QVERIFY(flake.y > 500 + 40); // the far plane falls at 0.45 of 210 px/s
+        QVERIFY(flake.drift > -900 * 1.4 * 0.5);
+    }
+    QCOMPARE(thrown, added);
 }
 
 QTEST_GUILESS_MAIN(SnowfallTest)

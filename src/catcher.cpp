@@ -10,8 +10,31 @@
 #include <core/output.h>
 #include <effect/effectwindow.h>
 
+#include <cmath>
+#include <utility>
+
 namespace Snow
 {
+
+// How fast a window may be moved, in logical px/s, before it starts losing its
+// snow. Low on purpose: a slow, careful drag keeps it, and anything brisker than
+// that starts to lose some.
+static constexpr qreal s_shedSpeed = 250.0;
+
+// How much of the travel past that speed the snow fails to follow. The rest it
+// keeps up with: a fling of a whole screen width sheds a strip, not the lot,
+// and it takes shaking a window about to clear it.
+static constexpr qreal s_slipShare = 0.5;
+
+// Past this a move is not a move but a jump -- a window sent to another output,
+// a script placing it -- and a window that was never in between carried its
+// snow nowhere. A tenth of a 4K screen in a single frame at 240 fps.
+static constexpr qreal s_jumpSpeed = 20000.0;
+
+// How much of the window's own speed the snow it sheds leaves with. Only a
+// nudge: it was slipping rather than keeping up, so it drops more or less where
+// the window left it instead of being flung after it.
+static constexpr qreal s_shedCarry = 0.1;
 
 QString catcherClassName(CatcherClass catcherClass)
 {
@@ -56,6 +79,12 @@ void Catcher::setGeometry(const QRectF &geometry)
     const Snowline before = m_snowline;
 #endif
 
+    if (geometry.width() == m_geometry.width()) {
+        m_travel += geometry.left() - m_geometry.left();
+    } else {
+        m_travel = 0;
+    }
+
     m_geometry = geometry;
     m_snowline.setWidth(geometry.width());
 
@@ -91,6 +120,65 @@ bool Catcher::isSolid(const Settings &settings) const
 bool Catcher::isCatching(const Settings &settings) const
 {
     return isSolid(settings) && !isConcealed();
+}
+
+QList<ShedSnow> Catcher::shed(qreal delta, const Settings &settings)
+{
+    const qreal travel = std::exchange(m_travel, 0.0);
+
+    const auto keep = [this] {
+        m_slip = 0;
+        return QList<ShedSnow>();
+    };
+
+    if (!settings.shakeOffSnow || m_catcherClass != CatcherClass::Window || m_concealed || delta <= 0) {
+        return keep();
+    }
+    if (m_snowline.isEmpty()) {
+        return keep();
+    }
+
+    const qreal speed = std::abs(travel) / delta;
+    if (speed <= s_shedSpeed || speed > s_jumpSpeed) {
+        return keep();
+    }
+
+    m_slip += (speed - s_shedSpeed) * delta * s_slipShare;
+    const int columns = int(m_slip / Snowline::columnWidth);
+    if (columns == 0) {
+        return {};
+    }
+    m_slip -= columns * Snowline::columnWidth;
+
+    // Opposite to the move: the window goes left and out from under its snow,
+    // which is the snow going right as far as the window is concerned.
+    const int shift = travel < 0 ? columns : -columns;
+    const int count = m_snowline.columnCount();
+
+    // The corner ramp first, read off the Snowline as it stands: the snow that
+    // falls is the snow that was drawn, and over a rounded corner that is less
+    // than the Column holds (surfaceAt).
+    const int firstShed = shift > 0 ? std::max(0, count - columns) : 0;
+    QList<qreal> drawn;
+    for (int column = firstShed; column < std::min(count, firstShed + columns); ++column) {
+        drawn.append(m_snowline.depth(column) * capCornerRamp(column, count));
+    }
+
+    m_snowline.slide(shift);
+
+    QList<ShedSnow> shed;
+    const qreal drift = travel / delta * s_shedCarry;
+    for (int index = 0; index < drawn.size(); ++index) {
+        if (drawn.at(index) <= 0) {
+            continue;
+        }
+        // Where the Column would be now had it stayed on: past the edge, by as
+        // far as it slid beyond it.
+        const int column = firstShed + index + shift;
+        shed.append(ShedSnow{m_geometry.left() + m_snowline.columnCentre(column), m_geometry.top(),
+                             drawn.at(index), drift});
+    }
+    return shed;
 }
 
 void Catcher::deposit(int column, qreal mass, const Settings &settings)

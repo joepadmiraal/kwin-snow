@@ -73,6 +73,16 @@ struct Flake
      */
     bool covered = false;
 
+    /**
+     * Sideways speed of the Flake's own, in logical px/s, on top of the wind
+     * and the sway, bled away by drag as it falls.
+     *
+     * Zero for every Flake but the ones a moving window shed: those leave with
+     * some of the window's speed (Snowfall::shed), which is what makes them
+     * read as thrown off rather than as snow that started falling there.
+     */
+    qreal drift = 0;
+
     /** Current angle and angular velocity, in radians. Drawn by `crystal`. */
     qreal rotation = 0;
     qreal rotationSpeed = 0;

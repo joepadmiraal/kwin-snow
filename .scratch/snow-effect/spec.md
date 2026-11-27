@@ -114,6 +114,7 @@ plugins, in two tabs.
 | `fallSpeed` | int 1–10 | 5 |
 | `windStrength` | int 0–10 | 4 |
 | `flakesInFrontOfWindows` | bool | true |
+| `shakeOffSnow` | bool | true |
 | `maxDepth` | int, logical px | 20 |
 | `meltRate` | real, logical px/s, 0 = permanent | 0.05 |
 | `frameRateCap` | int fps | 30 |
@@ -128,6 +129,14 @@ crossed the catching edge, so it is not caught, and it is either drawn falling i
 front of the window (true) or held back until it comes out below it (false).
 Nothing else changes between the two — the same Flakes fall at the same rate and
 leave the same snow; it is only whether they are drawn while they are there.
+
+`shakeOffSnow` is what a window moved quickly sideways does with the snow on it.
+Moved gently it carries its Snowline wherever it goes. Moved faster than a
+threshold it gets out from under part of it: the Snowline slips toward the
+trailing edge (the right edge of a window moving left, and the other way round),
+and the Columns that slip past that edge fall off as Flakes. Those Flakes carry
+some of the window's sideways speed and land on whatever is below. Off, a window
+keeps its snow at any speed.
 
 **Flake styles.** `blob` is a soft radial-falloff sprite at one uniform size.
 `crystal` is a rotating procedural six-point sprite. `depth` scales each Flake's

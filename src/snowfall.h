@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include "catcher.h"
 #include "flake.h"
 #include "settings.h"
 
@@ -15,8 +16,6 @@
 
 namespace Snow
 {
-
-class Catcher;
 
 /**
  * The falling snow of one output.
@@ -108,6 +107,16 @@ public:
      * or removes a Flake anyone is looking at.
      */
     void step(qreal delta, qreal elapsed, const QList<Catcher *> &catchers = {});
+
+    /**
+     * Put the snow a moving window has shed (Catcher::shed) into the air as
+     * Flakes, starting where it stood and carrying the speed it left with.
+     *
+     * On top of the population rather than out of it: they are spent the way
+     * any Flake over the target is, by landing and not being put back, so the
+     * sky settles back to its density over the time it takes them to fall.
+     */
+    void shed(const QList<ShedSnow> &snow);
 
     /**
      * The wind at @a elapsed seconds, from -1 (hard left) to 1 (hard right).

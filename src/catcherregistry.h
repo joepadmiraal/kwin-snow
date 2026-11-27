@@ -83,13 +83,15 @@ public:
 
     /**
      * Settle every Catcher on @a output for @a delta seconds -- relaxation and
-     * melt, once per frame of that output.
+     * melt, once per frame of that output -- and return the snow the windows
+     * among them shed by being moved quickly in that time (Catcher::shed), for
+     * that output's Snowfall.
      *
      * Per output rather than over everything, because a frame is per output: a
      * Catcher belongs to exactly one of them, so this settles each Snowline
      * exactly once however many outputs are drawing.
      */
-    void settle(KWin::LogicalOutput *output, qreal delta, const Settings &settings);
+    QList<ShedSnow> settle(KWin::LogicalOutput *output, qreal delta, const Settings &settings);
 
 private:
     /**

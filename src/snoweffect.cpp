@@ -198,7 +198,15 @@ void SnowEffect::prePaintScreen(KWin::ScreenPrePaintData &data, std::chrono::mil
     // Settle after the landing, not before: the snow that just arrived is part
     // of the pile that relaxes, which is what stops a heavy frame leaving a
     // spike standing for a frame before it settles.
-    m_catchers->settle(data.screen, delta, m_settings);
+    //
+    // What a quickly moved window threw off goes back into this output's air,
+    // and starts falling on the next step.
+    const QList<ShedSnow> shed = m_catchers->settle(data.screen, delta, m_settings);
+    if (!shed.isEmpty()) {
+        if (Snowfall *snowfall = m_snowfalls->snowfallFor(data.screen)) {
+            snowfall->shed(shed);
+        }
+    }
 
     // Everything above this line is the simulation, and everything the frame
     // costs after it is the repaint the line below asks for.

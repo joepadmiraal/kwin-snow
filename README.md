@@ -16,6 +16,7 @@ configure it.
 ## What it does
 
 - Snow can land on windows, panels, and the desktop ground.
+- Fling a snowy window sideways and some of its snow slides off the trailing edge (can be switched off).
 - Density, flake style, wind, depth, melting, and frame-rate caps are configurable.
 - Snow is suspended while the session is locked or idle, and while a fullscreen window is active.
 

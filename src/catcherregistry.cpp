@@ -169,10 +169,11 @@ Catcher *CatcherRegistry::ground(KWin::LogicalOutput *output) const
     return it == m_grounds.end() ? nullptr : it->second.get();
 }
 
-void CatcherRegistry::settle(KWin::LogicalOutput *output, qreal delta, const Settings &settings)
+QList<ShedSnow> CatcherRegistry::settle(KWin::LogicalOutput *output, qreal delta, const Settings &settings)
 {
+    QList<ShedSnow> shed;
     if (delta <= 0) {
-        return;
+        return shed;
     }
 
     if (Catcher *catcher = ground(output)) {
@@ -184,9 +185,14 @@ void CatcherRegistry::settle(KWin::LogicalOutput *output, qreal delta, const Set
     // thing here that runs on every frame.
     for (const auto &[window, catcher] : m_windowCatchers) {
         if (catcher->output() == output) {
+            // Shed before settling, so the step a slide leaves at the leading
+            // edge starts relaxing in the same frame.
+            shed += catcher->shed(delta, settings);
             catcher->settle(delta, settings);
         }
     }
+
+    return shed;
 }
 
 void CatcherRegistry::addOutput(KWin::LogicalOutput *output)
