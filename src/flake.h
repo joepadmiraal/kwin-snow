@@ -83,6 +83,16 @@ struct Flake
      */
     qreal drift = 0;
 
+    /**
+     * Downward speed of the Flake's own, in logical px/s, on top of its fall,
+     * gathering like gravity up to a terminal speed.
+     *
+     * Zero for every Flake but the shed ones: those are clumps of a pile coming
+     * down off a window, not single flakes drifting, so they drop -- and keep
+     * getting faster -- rather than float (Snowfall::shed).
+     */
+    qreal plunge = 0;
+
     /** Current angle and angular velocity, in radians. Drawn by `crystal`. */
     qreal rotation = 0;
     qreal rotationSpeed = 0;

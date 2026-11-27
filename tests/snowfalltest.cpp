@@ -1110,12 +1110,13 @@ void SnowfallTest::shedSnowIsThrownAndThenFalls()
     // A Column 8 px deep, off the right edge of a window flung left.
     snowfall.shed({ShedSnow{2400, 500, 8, -900}});
     const int added = snowfall.flakes().size() - before;
-    QVERIFY2(added >= 20 && added <= 21, qPrintable(QString::number(added)));
+    QVERIFY2(added >= 32 && added <= 33, qPrintable(QString::number(added)));
 
     for (const Flake &flake : snowfall.flakes().mid(before)) {
         QVERIFY(std::abs(flake.x - 2400) <= 2.5);
         QVERIFY(flake.y <= 500 && flake.y >= 492);
         QVERIFY(flake.drift < 0);
+        QVERIFY(flake.plunge > 0);
     }
 
     // Half a second on they have gone left, and down, and lost most of the
@@ -1130,7 +1131,9 @@ void SnowfallTest::shedSnowIsThrownAndThenFalls()
         }
         ++thrown;
         QVERIFY(flake.x < 2400 - 100);
-        QVERIFY(flake.y > 500 + 40); // the far plane falls at 0.45 of 210 px/s
+        // Dropping, not drifting: well past the 105 px the sky's own fall
+        // would have taken them in half a second.
+        QVERIFY(flake.y > 500 + 150);
         QVERIFY(flake.drift > -900 * 1.4 * 0.5);
     }
     QCOMPARE(thrown, added);

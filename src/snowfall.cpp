@@ -104,7 +104,22 @@ static constexpr qreal s_massFactorRange = 0.9;
 // a pile breaking up rather than a few flakes blowing off, which is the point.
 // The extra snow is not snow from nowhere for long: shed Flakes are over the
 // population target, so the sky gives them back as they land.
-static constexpr qreal s_shedFlakesPerDepth = 2.5;
+static constexpr qreal s_shedFlakesPerDepth = 4.0;
+
+// How much bigger than a falling Flake a shed one is: a clump of the pile, not
+// a single flake. Kept under 1.5 so the largest still fits inside the painter's
+// clip margin (FlakePainter, s_clipMargin).
+static constexpr qreal s_shedClumpFloor = 1.15;
+static constexpr qreal s_shedClumpRange = 0.35;
+
+// How a shed clump drops: it leaves with a little downward speed already, and
+// gathers more like anything let go of, up to where the air stops it. Well past
+// any fallSpeed the sky falls at, so it reads as snow coming down off something
+// rather than snow starting to fall there.
+static constexpr qreal s_plungeStartFloor = 40.0;
+static constexpr qreal s_plungeStartRange = 80.0;
+static constexpr qreal s_plungeGravity = 900.0;
+static constexpr qreal s_plungeTerminal = 650.0;
 
 // How fast a shed Flake loses the sideways speed it was thrown with, as a rate
 // per second: most of it is gone in the first second of the fall.
@@ -189,7 +204,10 @@ void Snowfall::step(qreal delta, qreal elapsed, const QList<Catcher *> &catchers
         flake.previousY = flake.y;
 
         const qreal speed = parallax ? fall * (s_farFallFactor + s_fallFactorRange * flake.z) : fall;
-        flake.y += speed * delta;
+        flake.y += (speed + flake.plunge) * delta;
+        if (flake.plunge > 0) {
+            flake.plunge = std::min(flake.plunge + s_plungeGravity * delta, s_plungeTerminal);
+        }
 
         const qreal carried = gust * (s_windResponseFloor + s_windResponseRange * flake.windResponse);
         const qreal sway = std::sin(elapsed * flake.swayFrequency + flake.swayPhase)
@@ -329,6 +347,10 @@ void Snowfall::shed(const QList<ShedSnow> &snow)
             // Not all of it at the one speed, or it falls as a sheet.
             flake.drift = column.drift * (0.6 + 0.8 * random());
 
+            // A clump of the pile, and one that drops like it.
+            flake.radius *= s_shedClumpFloor + s_shedClumpRange * random();
+            flake.plunge = s_plungeStartFloor + s_plungeStartRange * random();
+
             m_flakes.append(flake);
         }
     }
@@ -389,6 +411,7 @@ void Snowfall::respawn(Flake &flake, Entry entry)
 
     // Nor still being thrown: a new Flake answers to the wind alone.
     flake.drift = 0;
+    flake.plunge = 0;
 
     // The prototype's spread, which is wide enough that no two Flakes read as
     // copies and narrow enough that none of them reads as wrong.

@@ -22,9 +22,10 @@ namespace Snow
 static constexpr qreal s_shedSpeed = 250.0;
 
 // How much of the travel past that speed wears into the snow, as a width of
-// full-depth snow off the trailing edge. A fling of a whole screen width takes
-// a corner off, not the lot, and it takes shaking a window about to clear it.
-static constexpr qreal s_wearShare = 0.05;
+// full-depth snow off the trailing edge. Enough that a brisk fling drops a
+// visible slab off the corner at once, the way a pile slides off a roof, while
+// it still takes a few good shakes to clear a wide window.
+static constexpr qreal s_wearShare = 0.25;
 
 // Past this a move is not a move but a jump -- a window sent to another output,
 // a script placing it -- and a window that was never in between carried its

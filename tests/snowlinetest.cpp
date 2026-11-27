@@ -580,8 +580,10 @@ void SnowlineTest::aWindowFlungLeftShedsOffItsRightEdge()
         QVERIFY(snow.drift > -3000);
     }
 
-    // The trailing corner is worn down; the leading edge is untouched.
+    // The trailing corner is worn down -- a slab of it at once, not a Column
+    // -- and the leading edge is untouched.
     QCOMPARE(window.snowline().depth(count - 1), 0.0);
+    QCOMPARE(window.snowline().depth(count - 4), 0.0);
     QCOMPARE(window.snowline().depth(0), 6.0);
 }
 
@@ -622,7 +624,7 @@ void SnowlineTest::aFlingLeavesTheRestOfTheCapWhereItIs()
         const qreal depth = window.snowline().depth(column);
         QVERIFY(depth <= before.depth(column));
         if (depth < before.depth(column)) {
-            QVERIFY2(column >= count - 4, qPrintable(QString::number(column)));
+            QVERIFY2(column >= count - 16, qPrintable(QString::number(column)));
             ++worn;
         }
     }
@@ -634,9 +636,10 @@ void SnowlineTest::sheddingWorksInwardPastBareColumns()
     Catcher window = snowedWindow();
     const int count = window.snowline().columnCount();
 
-    // Shaken about for a second: the trailing corner keeps wearing back,
-    // rather than stopping at the first Column it cleared.
-    for (int frame = 0; frame < 30; ++frame) {
+    // Shaken about for a third of a second: the trailing corner keeps wearing
+    // back, rather than stopping at the first Column it cleared. (A full
+    // second of this clears the whole window.)
+    for (int frame = 0; frame < 10; ++frame) {
         fling(window, -100, 1.0 / 30);
     }
     QCOMPARE(window.snowline().depth(count - 1), 0.0);
