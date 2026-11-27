@@ -226,6 +226,16 @@ private:
 
     /** The output whose frame is being painted, for the ground's Cap. */
     KWin::LogicalOutput *m_paintedOutput = nullptr;
+    /**
+     * Whether the pass being painted is an offscreen render of the output --
+     * a PipeWire screencast, a screenshot, the colour picker -- rather than the
+     * frame that goes to the display. Such a pass runs the whole effect chain
+     * for the same output, with a buffer of its own, at moments of its own; it
+     * neither moves the snow nor counts as a frame of the output's schedule,
+     * and it repaints the whole output because its buffer has seen none of the
+     * steps taken in the display's frames.
+     */
+    bool m_offscreenPass = false;
     /** Whether the ground's Cap still has to go down in this frame. */
     bool m_groundCapPending = false;
     /**

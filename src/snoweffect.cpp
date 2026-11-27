@@ -120,6 +120,31 @@ KWin::Region paintRegion(const KWin::RenderViewport &viewport, int mask, const K
     return deviceRegion;
 }
 
+/**
+ * Whether @a data is a frame that goes to the display, as opposed to an
+ * offscreen render of the same output.
+ *
+ * KWin 6.7 renders a PipeWire screencast, a screenshot and the colour picker
+ * by running a SceneView of their own through the whole effect chain, with
+ * `data.screen` the output being captured -- indistinguishable from the
+ * display's own frame except that only the compositor hands over an
+ * OutputFrame. Treating those as frames of the output let a screencast claim
+ * the step the display was due, so the display's next frame was one the snow
+ * had moved in without being repainted for it.
+ *
+ * A KWin without `ScreenPrePaintData::frame` has no way to tell, and every
+ * pass is taken to be the display's, which is what it always was.
+ */
+template<typename PrePaintData>
+bool isDisplayFrame(const PrePaintData &data)
+{
+    if constexpr (requires(const PrePaintData &d) { d.frame; }) {
+        return data.frame != nullptr;
+    } else {
+        return true;
+    }
+}
+
 template<typename EffectsHandler>
 void chainPrePaintWindow(EffectsHandler *handler, KWin::RenderView *view, KWin::EffectWindow *window,
                          KWin::WindowPrePaintData &data, std::chrono::milliseconds presentTime)
@@ -147,6 +172,18 @@ void SnowEffect::prePaintScreen(KWin::ScreenPrePaintData &data, std::chrono::mil
     // one it was never given.
     m_translucentWindows = 0;
     m_groundCapDrawn = false;
+
+    m_offscreenPass = !isDisplayFrame(data);
+    if (m_offscreenPass) {
+        // A screencast or screenshot of this output: drawn where the snow
+        // stands, never stepped, and never asked of the clock, because asking
+        // is claiming and the display would lose the step to it. Its buffer
+        // only ever sees its own passes, so nothing it holds of the snow can be
+        // trusted to be current -- the whole output, every time.
+        data.paint += data.screen->geometry();
+        chainPrePaintScreen(KWin::effects, data, presentTime);
+        return;
+    }
 
     const bool due = m_frameClock->isDue(data.screen, FramePacer::Clock::now());
     m_probe.beginFrame(data.screen, due, presentTime, m_settings.frameRateCap);
@@ -243,7 +280,9 @@ void SnowEffect::paintScreen(const KWin::RenderTarget &renderTarget, const KWin:
     // What KWin settled on repainting, which is neither what the effect asked
     // for in prePaintScreen nor in the same coordinates -- and is what both
     // painters scissor to, a draw per rect of it.
-    m_probe.painted(m_paintedRegion);
+    if (!m_offscreenPass) {
+        m_probe.painted(m_paintedRegion);
+    }
 
     // Everything else first: the Flakes go over the whole window stack, and an
     // enabled Catcher class is Solid, so no Flake is ever behind a window to
@@ -363,7 +402,16 @@ KWin::Region SnowEffect::capHeadroomRegion(KWin::LogicalOutput *output) const
         // is never shorter than the Cap actually drawn inside it.
         const qreal headroom = capHeadroom(capReferenceDepth(snowline, m_settings.maxDepth));
         const QRectF geometry = catcher->geometry();
-        const QRectF strip(geometry.left(), geometry.top() - headroom, geometry.width(), headroom);
+        // Down through the underlap as well, into the Catcher's own top edge.
+        // KWin clips a window's paint to its own bounds and skips one whose
+        // clipped region is empty (WorkspaceScene::paintSimpleScreen), and
+        // the Cap is drawn from inside its window's paint: a strip that lies
+        // wholly above the frame -- a window without a shadow, a Panel -- had
+        // the background under it repainted and the Cap that stands in it
+        // never drawn back, which is a Cap blinking out for the length of one
+        // frame every time somebody else repaints.
+        const QRectF strip(geometry.left(), geometry.top() - headroom, geometry.width(),
+                           headroom + s_capUnderlap);
         region += KWin::Rect(strip.toAlignedRect());
     }
 
@@ -372,6 +420,14 @@ KWin::Region SnowEffect::capHeadroomRegion(KWin::LogicalOutput *output) const
 
 void SnowEffect::postPaintScreen()
 {
+    if (m_offscreenPass) {
+        // Not a frame of the output's schedule: spending it would push the
+        // display's next step out by a frame the display never showed.
+        m_offscreenPass = false;
+        KWin::effects->postPaintScreen();
+        return;
+    }
+
     // The frame that has just been rendered is what schedules this output's
     // next one, which is how the pacing knows whether it is keeping up
     // (FramePacer) and how a desktop painting faster than the cap for its own
