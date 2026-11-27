@@ -116,18 +116,6 @@ public:
      */
     void setWidth(qreal width);
 
-    /**
-     * Slide every Column @a columns Columns sideways -- right for a positive
-     * count, left for a negative one -- and return the depths of the Columns
-     * that went off the end, in the order they stood in before the slide.
-     * Columns arriving at the other end arrive bare.
-     *
-     * Snow is conserved: what is not still on the Snowline is in the list
-     * returned. This is a moving window leaving its snow behind (Catcher::shed);
-     * relax() is what turns the hard step it leaves into a slope.
-     */
-    QList<qreal> slide(int columns);
-
     /** One line summarising the contents, for logging. */
     QString describe() const;
 

@@ -185,7 +185,7 @@ QList<ShedSnow> CatcherRegistry::settle(KWin::LogicalOutput *output, qreal delta
     // thing here that runs on every frame.
     for (const auto &[window, catcher] : m_windowCatchers) {
         if (catcher->output() == output) {
-            // Shed before settling, so the step a slide leaves at the leading
+            // Shed before settling, so the step the wear leaves at the trailing
             // edge starts relaxing in the same frame.
             shed += catcher->shed(delta, settings);
             catcher->settle(delta, settings);

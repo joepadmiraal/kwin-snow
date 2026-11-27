@@ -132,11 +132,12 @@ leave the same snow; it is only whether they are drawn while they are there.
 
 `shakeOffSnow` is what a window moved quickly sideways does with the snow on it.
 Moved gently it carries its Snowline wherever it goes. Moved faster than a
-threshold it gets out from under part of it: the Snowline slips toward the
-trailing edge (the right edge of a window moving left, and the other way round),
-and the Columns that slip past that edge fall off as Flakes. Those Flakes carry
-some of the window's sideways speed and land on whatever is below. Off, a window
-keeps its snow at any speed.
+threshold the snow wears off its trailing corner (the right corner of a window
+moving left, and the other way round), more the faster it goes, working inward
+past Columns already bare. The rest of the Cap stays exactly where it is -- it
+is not slid along the window. What wears off falls as Flakes, carrying some of
+the window's sideways speed, and lands on whatever is below. Off, a window keeps
+its snow at any speed.
 
 **Flake styles.** `blob` is a soft radial-falloff sprite at one uniform size.
 `crystal` is a rotating procedural six-point sprite. `depth` scales each Flake's

@@ -234,32 +234,6 @@ void Snowline::setWidth(qreal width)
     forgetMaximumDepth();
 }
 
-QList<qreal> Snowline::slide(int columns)
-{
-    const int count = m_depths.size();
-    const int shedCount = std::min(std::abs(columns), count);
-    if (shedCount == 0) {
-        return {};
-    }
-
-    // Off the end the slide is heading for: the rightmost Columns for a slide
-    // to the right, the leftmost for one to the left.
-    const int firstShed = columns > 0 ? count - shedCount : 0;
-    QList<qreal> shed = m_depths.mid(firstShed, shedCount);
-
-    if (columns > 0) {
-        std::move_backward(m_depths.begin(), m_depths.end() - shedCount, m_depths.end());
-        std::fill(m_depths.begin(), m_depths.begin() + shedCount, 0.0);
-    } else {
-        std::move(m_depths.begin() + shedCount, m_depths.end(), m_depths.begin());
-        std::fill(m_depths.end() - shedCount, m_depths.end(), 0.0);
-    }
-
-    // What went off the end may have been the deepest Column.
-    forgetMaximumDepth();
-    return shed;
-}
-
 QString Snowline::describe() const
 {
     qreal total = 0;

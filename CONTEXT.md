@@ -50,7 +50,7 @@ Snowline looks without changing what it holds.
 _Avoid_: Band, crust, snow layer
 
 **Shedding**:
-Snow a window loses by being moved quickly sideways: its Snowline slips toward
-the trailing edge and the Columns that slip past it fall off as Flakes, carrying
-some of the window's speed. Switched by `shakeOffSnow`.
+Snow a window loses by being moved quickly sideways: the Snowline wears away
+from the trailing edge inward, the rest of it staying put, and what wears off
+falls as Flakes carrying some of the window's speed. Switched by `shakeOffSnow`.
 _Avoid_: Spill, shake-off, overflow

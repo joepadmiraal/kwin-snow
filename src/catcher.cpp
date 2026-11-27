@@ -21,10 +21,10 @@ namespace Snow
 // that starts to lose some.
 static constexpr qreal s_shedSpeed = 250.0;
 
-// How much of the travel past that speed the snow fails to follow. The rest it
-// keeps up with: a fling of a whole screen width sheds a strip, not the lot,
-// and it takes shaking a window about to clear it.
-static constexpr qreal s_slipShare = 0.5;
+// How much of the travel past that speed wears into the snow, as a width of
+// full-depth snow off the trailing edge. A fling of a whole screen width takes
+// a corner off, not the lot, and it takes shaking a window about to clear it.
+static constexpr qreal s_wearShare = 0.05;
 
 // Past this a move is not a move but a jump -- a window sent to another output,
 // a script placing it -- and a window that was never in between carried its
@@ -32,7 +32,7 @@ static constexpr qreal s_slipShare = 0.5;
 static constexpr qreal s_jumpSpeed = 20000.0;
 
 // How much of the window's own speed the snow it sheds leaves with. Only a
-// nudge: it was slipping rather than keeping up, so it drops more or less where
+// nudge: it was wearing off rather than keeping up, so it drops more or less where
 // the window left it instead of being flung after it.
 static constexpr qreal s_shedCarry = 0.1;
 
@@ -126,57 +126,50 @@ QList<ShedSnow> Catcher::shed(qreal delta, const Settings &settings)
 {
     const qreal travel = std::exchange(m_travel, 0.0);
 
-    const auto keep = [this] {
-        m_slip = 0;
-        return QList<ShedSnow>();
-    };
-
     if (!settings.shakeOffSnow || m_catcherClass != CatcherClass::Window || m_concealed || delta <= 0) {
-        return keep();
+        return {};
     }
     if (m_snowline.isEmpty()) {
-        return keep();
+        return {};
     }
 
     const qreal speed = std::abs(travel) / delta;
     if (speed <= s_shedSpeed || speed > s_jumpSpeed) {
-        return keep();
-    }
-
-    m_slip += (speed - s_shedSpeed) * delta * s_slipShare;
-    const int columns = int(m_slip / Snowline::columnWidth);
-    if (columns == 0) {
         return {};
     }
-    m_slip -= columns * Snowline::columnWidth;
 
-    // Opposite to the move: the window goes left and out from under its snow,
-    // which is the snow going right as far as the window is concerned.
-    const int shift = travel < 0 ? columns : -columns;
+    // How much snow comes off this frame, in logical pixels of depth summed
+    // over Columns: a width of full-depth snow, so a deep Cap wears back as
+    // fast as a shallow one, a Column of it at a time.
+    const qreal wear = (speed - s_shedSpeed) * delta * s_wearShare;
+    qreal budget = wear / Snowline::columnWidth * settings.maxDepth;
+
+    // From the trailing edge inward -- the right edge of a window moving left,
+    // and the other way round -- past whatever an earlier fling left bare. The
+    // rest of the Snowline stays exactly where it is: the snow is not slid
+    // along, only worn off the corner it is being dragged away from.
     const int count = m_snowline.columnCount();
-
-    // The corner ramp first, read off the Snowline as it stands: the snow that
-    // falls is the snow that was drawn, and over a rounded corner that is less
-    // than the Column holds (surfaceAt).
-    const int firstShed = shift > 0 ? std::max(0, count - columns) : 0;
-    QList<qreal> drawn;
-    for (int column = firstShed; column < std::min(count, firstShed + columns); ++column) {
-        drawn.append(m_snowline.depth(column) * capCornerRamp(column, count));
-    }
-
-    m_snowline.slide(shift);
+    const bool fromRight = travel < 0;
+    const qreal drift = travel / delta * s_shedCarry;
 
     QList<ShedSnow> shed;
-    const qreal drift = travel / delta * s_shedCarry;
-    for (int index = 0; index < drawn.size(); ++index) {
-        if (drawn.at(index) <= 0) {
+    for (int step = 0; step < count && budget > 0; ++step) {
+        const int column = fromRight ? count - 1 - step : step;
+        const qreal depth = m_snowline.depth(column);
+        if (depth <= 0) {
             continue;
         }
-        // Where the Column would be now had it stayed on: past the edge, by as
-        // far as it slid beyond it.
-        const int column = firstShed + index + shift;
-        shed.append(ShedSnow{m_geometry.left() + m_snowline.columnCentre(column), m_geometry.top(),
-                             drawn.at(index), drift});
+
+        const qreal taken = std::min(depth, budget);
+        budget -= taken;
+        m_snowline.setDepth(column, depth - taken);
+
+        // What falls is what was drawn, and over a rounded corner that is less
+        // than the Column held (surfaceAt).
+        const qreal drawn = hasRoundedCorners() ? taken * capCornerRamp(column, count) : taken;
+        if (drawn > 0) {
+            shed.append(ShedSnow{m_geometry.left() + m_snowline.columnCentre(column), m_geometry.top(), drawn, drift});
+        }
     }
     return shed;
 }

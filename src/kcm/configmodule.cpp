@@ -259,8 +259,8 @@ QWidget *ConfigModule::buildAdvancedTab(QWidget *parent)
 
     auto *shakeOff = new QCheckBox(i18n("Falls off quickly moved windows"), page);
     shakeOff->setObjectName(boundName(QStringLiteral("shakeOffSnow")));
-    shakeOff->setToolTip(i18n("Fling a window sideways and some of the snow on it slides off the "
-                              "trailing edge: off the right when it moves left, off the left when it "
+    shakeOff->setToolTip(i18n("Fling a window sideways and the snow on its trailing corner falls "
+                              "off: the right corner when it moves left, the left corner when it "
                               "moves right. Switch this off and windows keep their snow however fast "
                               "they are moved."));
     form->addRow(i18n("Moving windows:"), shakeOff);

@@ -100,9 +100,10 @@ private Q_SLOTS:
     void theGroundHasNoCornersToRampToward();
     void solidityFollowsTheClassItBelongsTo();
 
-    void slidingConservesSnow();
     void aWindowFlungLeftShedsOffItsRightEdge();
     void aWindowFlungRightShedsOffItsLeftEdge();
+    void aFlingLeavesTheRestOfTheCapWhereItIs();
+    void sheddingWorksInwardPastBareColumns();
     void aGentleMoveShedsNothing();
     void aJumpShedsNothing();
     void aResizeIsNotAMove();
@@ -559,37 +560,10 @@ void SnowlineTest::solidityFollowsTheClassItBelongsTo()
     QVERIFY(ground.isSolid(settings));
 }
 
-void SnowlineTest::slidingConservesSnow()
-{
-    Snowline snowline(50); // 10 Columns
-    for (int column = 0; column < 10; ++column) {
-        snowline.setDepth(column, column + 1);
-    }
-
-    // Three to the right: the three rightmost go off the end, in the order
-    // they stood, and three bare Columns come in on the left.
-    QCOMPARE(snowline.slide(3), (QList<qreal>{8, 9, 10}));
-    QCOMPARE(snowline.depth(0), 0.0);
-    QCOMPARE(snowline.depth(2), 0.0);
-    QCOMPARE(snowline.depth(3), 1.0);
-    QCOMPARE(snowline.depth(9), 7.0);
-    QCOMPARE(snowline.maximumDepth(), 7.0);
-
-    // Two to the left.
-    QCOMPARE(snowline.slide(-2), (QList<qreal>{0, 0}));
-    QCOMPARE(snowline.depth(1), 1.0);
-    QCOMPARE(snowline.depth(7), 7.0);
-    QCOMPARE(snowline.depth(8), 0.0);
-
-    // Further than it is wide takes all of it.
-    QCOMPARE(snowline.slide(-40).size(), 10);
-    QVERIFY(snowline.isEmpty());
-    QVERIFY(snowline.slide(0).isEmpty());
-}
-
 void SnowlineTest::aWindowFlungLeftShedsOffItsRightEdge()
 {
     Catcher window = snowedWindow();
+    const int count = window.snowline().columnCount();
 
     // 3000 px/s to the left for a 30 fps frame.
     const QList<ShedSnow> shed = fling(window, -100, 1.0 / 30);
@@ -597,7 +571,8 @@ void SnowlineTest::aWindowFlungLeftShedsOffItsRightEdge()
 
     const QRectF geometry = window.geometry();
     for (const ShedSnow &snow : shed) {
-        QVERIFY2(snow.x > geometry.right(), qPrintable(QString::number(snow.x)));
+        // Off the trailing corner, from where it stood on the window.
+        QVERIFY2(snow.x > geometry.center().x() && snow.x < geometry.right(), qPrintable(QString::number(snow.x)));
         QCOMPARE(snow.top, geometry.top());
         QVERIFY(snow.depth > 0);
         // Thrown the way the window was going, slower than it.
@@ -605,9 +580,9 @@ void SnowlineTest::aWindowFlungLeftShedsOffItsRightEdge()
         QVERIFY(snow.drift > -3000);
     }
 
-    // The leading edge is bare now, the trailing edge is not.
-    QCOMPARE(window.snowline().depth(0), 0.0);
-    QCOMPARE(window.snowline().depth(window.snowline().columnCount() - 1), 6.0);
+    // The trailing corner is worn down; the leading edge is untouched.
+    QCOMPARE(window.snowline().depth(count - 1), 0.0);
+    QCOMPARE(window.snowline().depth(0), 6.0);
 }
 
 void SnowlineTest::aWindowFlungRightShedsOffItsLeftEdge()
@@ -617,15 +592,56 @@ void SnowlineTest::aWindowFlungRightShedsOffItsLeftEdge()
     const QList<ShedSnow> shed = fling(window, 100, 1.0 / 30);
     QVERIFY(!shed.isEmpty());
     for (const ShedSnow &snow : shed) {
-        QVERIFY(snow.x < window.geometry().left());
+        QVERIFY(snow.x < window.geometry().center().x());
         QVERIFY(snow.drift > 0);
     }
-    QCOMPARE(window.snowline().depth(window.snowline().columnCount() - 1), 0.0);
+    QCOMPARE(window.snowline().depth(0), 0.0);
+    QCOMPARE(window.snowline().depth(window.snowline().columnCount() - 1), 6.0);
 
     // And shaken back the other way, it sheds off the other side.
     for (const ShedSnow &snow : fling(window, -100, 1.0 / 30)) {
-        QVERIFY(snow.x > window.geometry().right());
+        QVERIFY(snow.x > window.geometry().center().x());
     }
+}
+
+void SnowlineTest::aFlingLeavesTheRestOfTheCapWhereItIs()
+{
+    Catcher window = snowedWindow();
+    const int count = window.snowline().columnCount();
+    for (int column = 0; column < count; ++column) {
+        window.snowline().setDepth(column, 1 + column % 5);
+    }
+    const Snowline before = window.snowline();
+
+    fling(window, -100, 1.0 / 30);
+
+    // Not slid along: every Column is either as it was or worn down, and the
+    // worn ones are all at the trailing end.
+    int worn = 0;
+    for (int column = 0; column < count; ++column) {
+        const qreal depth = window.snowline().depth(column);
+        QVERIFY(depth <= before.depth(column));
+        if (depth < before.depth(column)) {
+            QVERIFY2(column >= count - 4, qPrintable(QString::number(column)));
+            ++worn;
+        }
+    }
+    QVERIFY(worn > 0);
+}
+
+void SnowlineTest::sheddingWorksInwardPastBareColumns()
+{
+    Catcher window = snowedWindow();
+    const int count = window.snowline().columnCount();
+
+    // Shaken about for a second: the trailing corner keeps wearing back,
+    // rather than stopping at the first Column it cleared.
+    for (int frame = 0; frame < 30; ++frame) {
+        fling(window, -100, 1.0 / 30);
+    }
+    QCOMPARE(window.snowline().depth(count - 1), 0.0);
+    QCOMPARE(window.snowline().depth(count - 5), 0.0);
+    QCOMPARE(window.snowline().depth(0), 6.0);
 }
 
 void SnowlineTest::aGentleMoveShedsNothing()

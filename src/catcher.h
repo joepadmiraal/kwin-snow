@@ -209,11 +209,11 @@ public:
      * @a delta seconds that the travel since the last call happened in.
      *
      * Snow sits on a window by friction. Moved gently, the window carries its
-     * snow with it; moved faster than s_shedSpeed, the window gets out from
-     * under part of it, so the Snowline slips toward the trailing edge -- the
-     * right edge of a window moving left, and the other way round -- and the
-     * Columns that slip past that edge fall off. What fell is returned, for the
-     * Snowfall of this Catcher's output to turn into Flakes.
+     * snow with it; moved faster than s_shedSpeed, the snow at the trailing
+     * edge -- the right edge of a window moving left, and the other way round
+     * -- wears off, the faster the more, working inward past Columns already
+     * bare. The rest of the Cap stays where it is. What fell is returned, for
+     * the Snowfall of this Catcher's output to turn into Flakes.
      *
      * Windows only: a Panel does not get flung about, and the ground never
      * moves. Nothing at all with `shakeOffSnow` off, and nothing for a move so
@@ -250,13 +250,6 @@ private:
 
     /** Sideways travel since shed() last ran, in logical pixels; negative is left. */
     qreal m_travel = 0;
-
-    /**
-     * How far the Snowline has slipped, in logical pixels, that has not yet
-     * come to a whole Column. Without it a slip under a Column a frame would
-     * round to nothing every frame and a moderately quick drag never shed.
-     */
-    qreal m_slip = 0;
 };
 
 } // namespace Snow
