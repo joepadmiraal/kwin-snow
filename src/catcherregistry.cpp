@@ -195,6 +195,16 @@ QList<ShedSnow> CatcherRegistry::settle(KWin::LogicalOutput *output, qreal delta
     return shed;
 }
 
+void CatcherRegistry::clearSnow()
+{
+    for (const auto &[output, catcher] : m_grounds) {
+        catcher->snowline().clear();
+    }
+    for (const auto &[window, catcher] : m_windowCatchers) {
+        catcher->snowline().clear();
+    }
+}
+
 void CatcherRegistry::addOutput(KWin::LogicalOutput *output)
 {
     if (m_grounds.contains(output)) {

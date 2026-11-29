@@ -80,6 +80,7 @@ mid-air wherever outputs differ in size or vertical position.
 | Panel auto-hidden | Snowline preserved across hide and show; stops catching while hidden |
 | Fullscreen window active | Effect suspends entirely |
 | Session locked or idle | Effect suspends |
+| Outside the configured season | Effect suspends entirely; Snowlines are cleared |
 | Settings changed | Melt toward the new state, never snap |
 
 Top-edge Panels are excluded from catching: a Cap pinned beneath the screen edge
@@ -118,6 +119,9 @@ plugins, in two tabs.
 | `maxDepth` | int, logical px | 20 |
 | `meltRate` | real, logical px/s, 0 = permanent | 0.05 |
 | `frameRateCap` | int fps | 30 |
+| `seasonal` | bool | false |
+| `seasonStart` | month-day (`MM-DD`) | `11-15` |
+| `seasonEnd` | month-day (`MM-DD`) | `01-15` |
 
 `density` is flakes per unit of screen area, so visual density holds at 1080p and
 4K alike. Wind is noise-driven gusts with per-Flake response, not a constant
@@ -141,6 +145,17 @@ somewhat larger than Flakes, carrying some of the window's sideways speed and
 dropping faster than the snowfall, gathering speed as they go, and lands on
 whatever is below. Off, a window keeps
 its snow at any speed.
+
+`seasonal` limits the snow to the days from `seasonStart` to `seasonEnd`, both
+included, in local time; the season turns at the user's midnight. The two dates
+have no year: a start later in the year than the end wraps over New Year, which
+is what the defaults do, and a start equal to the end means all year. A season
+that starts on Feb 29 starts on Mar 1 in a year without one, and one that ends
+on it ends on Feb 28. Out of season the effect stays switched on and costs what
+a locked session costs. When the season ends, or the effect loads out of it,
+every Snowline and every Flake is cleared; when it starts, the snow starts
+falling from above rather than appearing at once. Off by default: an effect
+switched on in March that shows nothing reads as broken.
 
 **Flake styles.** `blob` is a soft radial-falloff sprite at one uniform size.
 `crystal` is a rotating procedural six-point sprite. `depth` scales each Flake's

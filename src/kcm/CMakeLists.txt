@@ -7,6 +7,9 @@ add_library(kwin_snow_config MODULE)
 
 target_sources(kwin_snow_config PRIVATE
     configmodule.cpp
+    monthdayedit.cpp
+    # MM-DD, parsed and written the same way the effect reads it.
+    ../season.cpp
 )
 
 set_target_properties(kwin_snow_config PROPERTIES PREFIX "")
@@ -18,6 +21,7 @@ kconfig_add_kcfg_files(kwin_snow_config ../snowconfig.kcfgc)
 
 # ...which is where configmodule.cpp includes snowconfig.h from.
 target_include_directories(kwin_snow_config PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+target_include_directories(kwin_snow_config PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/..")
 
 # i18n() resolves against this catalogue instead of the host application's.
 # Nothing translates the effect yet, so every string comes back as it is

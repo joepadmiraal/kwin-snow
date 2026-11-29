@@ -72,6 +72,9 @@ public:
      */
     void setSettings(const Settings &settings);
 
+    /** Empty every Snowfall's sky; see Snowfall::clear(). */
+    void clear();
+
     /**
      * Step @a output's Snowfall on to @a presentTime -- the moment the frame
      * being prepared is expected to be shown -- landing Flakes on @a catchers

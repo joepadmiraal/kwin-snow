@@ -5,6 +5,7 @@
 
 #include "suspension.h"
 
+#include "seasonclock.h"
 #include "snowlogging.h"
 
 #include <effect/effecthandler.h>
@@ -25,9 +26,16 @@ namespace Snow
 // actually answers that question.
 static constexpr std::chrono::minutes s_idleTimeout(5);
 
-Suspension::Suspension(QObject *parent)
+Suspension::Suspension(std::optional<Season> season, QObject *parent)
     : QObject(parent)
 {
+    // Before anything is asked of it below, so that the effect switched on in
+    // July comes up suspended rather than snowing for a frame first.
+    m_seasonClock = new SeasonClock(this);
+    m_seasonClock->setSeason(season);
+    logSeason(season);
+    connect(m_seasonClock, &SeasonClock::changed, this, &Suspension::update);
+
     // FollowsInhibitors is what keeps the snow falling through a film: a player
     // that says the user is watching it holds the session awake, and KWin's
     // idle detection already honours that. Without it the snow would stop
@@ -75,6 +83,28 @@ Suspension::Suspension(QObject *parent)
 
 Suspension::~Suspension() = default;
 
+void Suspension::setSeason(std::optional<Season> season)
+{
+    // A changed answer arrives through SeasonClock::changed and update(); an
+    // unchanged one -- the season switched on while today is in it -- changes
+    // nothing here, but is still worth the line saying when it will end.
+    m_seasonClock->setSeason(season);
+    logSeason(season);
+}
+
+void Suspension::logSeason(const std::optional<Season> &season) const
+{
+    if (!season) {
+        return;
+    }
+
+    const QDateTime next = m_seasonClock->nextChange();
+    qCDebug(KWIN_EFFECT_SNOW).noquote()
+        << "Snow season" << formatMonthDay(season->start) << "to" << formatMonthDay(season->end) << "--"
+        << (m_seasonClock->isInSeason() ? "in season" : "out of season")
+        << (next.isValid() ? QStringLiteral("until %1").arg(next.toString(Qt::ISODate)) : QStringLiteral("all year"));
+}
+
 bool Suspension::isDrawn() const
 {
     if (!m_reason) {
@@ -82,6 +112,7 @@ bool Suspension::isDrawn() const
     }
 
     switch (*m_reason) {
+    case SuspensionReason::OutOfSeason:
     case SuspensionReason::FullscreenWindow:
     case SuspensionReason::SessionLocked:
         return false;
@@ -99,6 +130,8 @@ QString Suspension::describe() const
     }
 
     switch (*m_reason) {
+    case SuspensionReason::OutOfSeason:
+        return QStringLiteral("suspended: out of season");
     case SuspensionReason::FullscreenWindow:
         return QStringLiteral("suspended: a fullscreen window is active");
     case SuspensionReason::SessionLocked:
@@ -112,10 +145,21 @@ QString Suspension::describe() const
 
 std::optional<SuspensionReason> Suspension::currentReason() const
 {
-    // The order is not only for the log. The two reasons that take the effect
-    // out of the frame come first, so that a fullscreen film left running until
-    // the session goes idle is still reported as the fullscreen window it is --
+    // The order is not only for the log. The reasons that take the effect out
+    // of the frame come first, so that a fullscreen film left running until the
+    // session goes idle is still reported as the fullscreen window it is --
     // reporting it as idle would leave the snow drawn over it.
+    //
+    // The season goes first of all. It takes the effect out of the frame as
+    // well, so it can, and it is the reason that lasts longest: a session
+    // locked in July is out of season before it is locked, and the log says
+    // the one that will still be true tomorrow. It is also the one whose
+    // coming and going clears the snow (SnowEffect::suspensionChanged), which
+    // only works if a lock or a fullscreen window cannot hide it.
+    if (!m_seasonClock->isInSeason()) {
+        return SuspensionReason::OutOfSeason;
+    }
+
     if (KWin::effects->isScreenLocked()) {
         return SuspensionReason::SessionLocked;
     }

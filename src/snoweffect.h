@@ -199,6 +199,22 @@ private:
      */
     void updateFrameClock();
 
+    /**
+     * The Suspension has a new answer: clear the snow if the season is what
+     * changed, then start or stop the clock.
+     *
+     * The one place a suspension resets anything (spec: Behaviour). Both edges
+     * of the season clear, and for different reasons. Going out of season
+     * clears the Snowlines, so that last January's snow is not standing on the
+     * first frame in November, and the Flakes with them, since nothing will
+     * fall for months. Coming back in clears the Flakes again, because a
+     * Snowfall built for an output plugged in over the summer filled itself
+     * the moment it was built -- and the season should start as snow beginning
+     * to fall, not as a blizzard that was already there. The effect loading out
+     * of season counts as going out of it.
+     */
+    void suspensionChanged();
+
     std::unique_ptr<CatcherRegistry> m_catchers;
     std::unique_ptr<SnowfallRegistry> m_snowfalls;
     std::unique_ptr<FlakePainter> m_flakePainter;
@@ -214,6 +230,9 @@ private:
      * the effect asked for anyway.
      */
     std::unique_ptr<FrameClock> m_frameClock;
+
+    /** Whether the last answer suspensionChanged() saw was out of season. */
+    bool m_outOfSeason = false;
 
     /**
      * The configuration, as of the last reconfigure().

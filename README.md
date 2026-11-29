@@ -19,6 +19,7 @@ configure it.
 - Fling a snowy window sideways and the snow wears off its trailing corner (can be switched off).
 - Density, flake style, wind, depth, melting, and frame-rate caps are configurable.
 - Snow is suspended while the session is locked or idle, and while a fullscreen window is active.
+- Optionally, snow only falls between two dates of the year, such as November 15 to January 15.
 
 ## Supported platforms
 

@@ -95,6 +95,7 @@ private Q_SLOTS:
     void meltRateZeroIsPermanent();
     void aLoweredMaximumDepthIsMeltedDownToRatherThanCutTo();
     void aDisabledClassMeltsFasterInsteadOfBeingCleared();
+    void clearingTakesEveryColumnToBareAndKeepsTheWidth();
     void surfaceIsTheTopEdgeRaisedByItsSnow();
     void theSurfaceRampsToNothingTowardACorner();
     void theGroundHasNoCornersToRampToward();
@@ -487,6 +488,32 @@ void SnowlineTest::aDisabledClassMeltsFasterInsteadOfBeingCleared()
     // three seconds, rather than in the fifty the configured rate would take.
     window.settle(1.5, settings);
     QVERIFY(window.snowline().isEmpty());
+}
+
+void SnowlineTest::clearingTakesEveryColumnToBareAndKeepsTheWidth()
+{
+    // The one thing that does take snow away at once: the end of the season,
+    // with the effect out of the frame and nobody watching it go.
+    Snowline snowline(100);
+    const int columns = snowline.columnCount();
+    for (int column = 0; column < columns; ++column) {
+        snowline.setDepth(column, 3.0 + column);
+    }
+    QVERIFY(!snowline.isEmpty());
+
+    snowline.clear();
+
+    QVERIFY(snowline.isEmpty());
+    QCOMPARE(snowline.maximumDepth(), 0.0);
+    QCOMPARE(snowline.columnCount(), columns);
+    for (int column = 0; column < columns; ++column) {
+        QCOMPARE(snowline.depth(column), 0.0);
+    }
+
+    // And what lands on it afterwards is counted from bare.
+    snowline.deposit(5, 1.0, s_maxDepth);
+    QVERIFY(snowline.maximumDepth() > 0.0);
+    QVERIFY(snowline.maximumDepth() <= 1.0);
 }
 
 void SnowlineTest::surfaceIsTheTopEdgeRaisedByItsSnow()

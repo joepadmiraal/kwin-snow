@@ -93,6 +93,13 @@ public:
      */
     QList<ShedSnow> settle(KWin::LogicalOutput *output, qreal delta, const Settings &settings);
 
+    /**
+     * Clear every Snowline there is, grounds included: the season has ended or
+     * begun (SnowEffect::suspensionChanged). The Catchers stay, and go on
+     * following their windows.
+     */
+    void clearSnow();
+
 private:
     /**
      * Every live Catcher whose surface the Flakes of @a output can land on, in

@@ -16,6 +16,8 @@ target_sources(snow PRIVATE
     framepacer.cpp
     frameprobe.cpp
     main.cpp
+    season.cpp
+    seasonclock.cpp
     settings.cpp
     snoweffect.cpp
     snowfall.cpp

@@ -6,6 +6,7 @@
 #include "settings.h"
 
 #include "snowconfig.h"
+#include "snowlogging.h"
 
 #include <QStringList>
 
@@ -70,6 +71,22 @@ static QString capStyleName(CapStyle style)
     Q_UNREACHABLE();
 }
 
+/**
+ * The `MM-DD` key @a key holds, or @a fallback when it holds anything else.
+ *
+ * KConfigXT clamps the numbers but has no idea what a day of the year is, so
+ * this is the one place a hand-edited kwinrc saying `11-31` is stopped.
+ */
+static MonthDay monthDayFor(const QString &stored, const char *key, MonthDay fallback)
+{
+    if (const std::optional<MonthDay> parsed = parseMonthDay(stored)) {
+        return *parsed;
+    }
+    qCWarning(KWIN_EFFECT_SNOW).noquote() << "Snow:" << key << "is" << stored
+                                          << "rather than a day written MM-DD; using" << formatMonthDay(fallback);
+    return fallback;
+}
+
 Settings configuredSettings()
 {
     // KWin's own kwinrc object, rather than a second one opened by name: it is
@@ -104,6 +121,9 @@ Settings configuredSettings()
     settings.maxDepth = SnowConfig::maxDepth();
     settings.meltRate = SnowConfig::meltRate();
     settings.frameRateCap = SnowConfig::frameRateCap();
+    settings.seasonal = SnowConfig::seasonal();
+    settings.seasonStart = monthDayFor(SnowConfig::seasonStart(), "seasonStart", Settings().seasonStart);
+    settings.seasonEnd = monthDayFor(SnowConfig::seasonEnd(), "seasonEnd", Settings().seasonEnd);
     return settings;
 }
 
@@ -132,6 +152,9 @@ QString describeSettings(const Settings &settings)
                      .arg(settings.maxDepth)
                      .arg(settings.meltRate));
     parts.append(QStringLiteral("%1 fps").arg(settings.frameRateCap));
+    parts.append(settings.seasonal ? QStringLiteral("season %1 to %2")
+                                         .arg(formatMonthDay(settings.seasonStart), formatMonthDay(settings.seasonEnd))
+                                   : QStringLiteral("all year"));
 
     return parts.join(QStringLiteral("; "));
 }

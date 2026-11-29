@@ -140,6 +140,9 @@ void SettingsTest::theSchemaIsTheSpecsTwoTables()
         QStringLiteral("maxDepth"),
         QStringLiteral("meltRate"),
         QStringLiteral("frameRateCap"),
+        QStringLiteral("seasonal"),
+        QStringLiteral("seasonStart"),
+        QStringLiteral("seasonEnd"),
     };
 
     QCOMPARE(m_schema.order, expected);
@@ -177,6 +180,19 @@ void SettingsTest::everyDefaultIsTheStructsDefault()
     QCOMPARE(defaultOf("maxDepth").toInt(), settings.maxDepth);
     QCOMPARE(defaultOf("meltRate").toDouble(), settings.meltRate);
     QCOMPARE(defaultOf("frameRateCap").toInt(), settings.frameRateCap);
+
+    // Off, so that an effect switched on in March is not mistaken for a broken
+    // one (ticket 15). And the two days the spec defaults to, read the way
+    // configuredSettings() reads them: a default the parser rejected would be
+    // silently replaced by the struct's, which is this same check passing for
+    // the wrong reason.
+    QCOMPARE(defaultOf("seasonal"), boolText(settings.seasonal));
+    QVERIFY(!settings.seasonal);
+    QVERIFY(!settings.season().has_value());
+    QVERIFY(parseMonthDay(defaultOf("seasonStart")) == settings.seasonStart);
+    QVERIFY(parseMonthDay(defaultOf("seasonEnd")) == settings.seasonEnd);
+    QCOMPARE(defaultOf("seasonStart"), QStringLiteral("11-15"));
+    QCOMPARE(defaultOf("seasonEnd"), QStringLiteral("01-15"));
 
     // A default spelled in a way toInt() reads as zero would pass every line
     // above that compares against a zero field, so check the text as well.

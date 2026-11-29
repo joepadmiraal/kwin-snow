@@ -119,5 +119,23 @@
       <min>1</min>
       <max>240</max>
     </entry>
+
+    <!-- Only snow between two days of the year; off means all year. See
+         Snow::Settings::seasonal and Snow::inSeason(). -->
+    <entry name="seasonal" type="Bool">
+      <default>false</default>
+    </entry>
+
+    <!-- Days of the year with no year, written MM-DD, both ends included. A
+         start later in the year than the end wraps over New Year; a start
+         equal to the end is all year. KConfigXT has no type for this, so a
+         value that is not a day is caught in Snow::configuredSettings(). -->
+    <entry name="seasonStart" type="String">
+      <default>11-15</default>
+    </entry>
+
+    <entry name="seasonEnd" type="String">
+      <default>01-15</default>
+    </entry>
   </group>
 </kcfg>

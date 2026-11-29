@@ -100,12 +100,35 @@ target_link_libraries(framepacertest PRIVATE
 
 add_test(NAME framepacer COMMAND framepacertest)
 
+# Which days it snows on is a date and two days of the year, with no clock and
+# no compositor in it -- so the season's arithmetic is all checked here, and
+# SeasonClock, which is the wall clock and a timerfd, is left to the nested
+# session.
+add_executable(seasontest
+    seasontest.cpp
+    ../src/season.cpp
+)
+
+target_include_directories(seasontest PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../src")
+
+target_link_libraries(seasontest PRIVATE
+    Qt6::Core
+    Qt6::Test
+)
+
+add_test(NAME season COMMAND seasontest)
+
 # The schema and the struct have to carry the same defaults, and nothing in the
 # toolchain ties them together -- so the schema is read here as a file rather
 # than through KConfigXT, which is also why this test needs neither KConfig nor
 # a compositor. It is handed the path because the file it checks is an input to
 # the build rather than something that is installed anywhere.
-add_executable(settingstest settingstest.cpp)
+add_executable(settingstest
+    settingstest.cpp
+    # The two season keys are strings, and checking their defaults against the
+    # struct's means reading them the way the effect does.
+    ../src/season.cpp
+)
 
 target_include_directories(settingstest PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../src")
 

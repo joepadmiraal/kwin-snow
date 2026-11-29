@@ -5,6 +5,7 @@
 
 #include "configmodule.h"
 
+#include "monthdayedit.h"
 #include "snowconfig.h"
 
 #include <KLocalizedString>
@@ -298,6 +299,41 @@ QWidget *ConfigModule::buildAdvancedTab(QWidget *parent)
                                   "desktop does, so this is very nearly the whole of what the effect "
                                   "costs in power."));
     form->addRow(i18n("Animate at most:"), frameRateCap);
+
+    // Last, because it is the one knob here that can make the snow not appear
+    // at all -- which is also why it is off until somebody switches it on.
+    auto *seasonal = new QCheckBox(i18n("Only between two dates"), page);
+    seasonal->setObjectName(boundName(QStringLiteral("seasonal")));
+    seasonal->setToolTip(i18n("Outside these dates the effect stays switched on but does nothing: no "
+                              "snow is drawn and nothing is animated. The snow lying on windows is "
+                              "cleared when the season ends, and starts falling again on the first "
+                              "day of the next one. Both dates are included; the season can run over "
+                              "New Year."));
+    form->addRow(i18n("Snow falls:"), seasonal);
+
+    auto *seasonStart = new MonthDayEdit(page);
+    seasonStart->setObjectName(boundName(QStringLiteral("seasonStart")));
+    auto *seasonEnd = new MonthDayEdit(page);
+    seasonEnd->setObjectName(boundName(QStringLiteral("seasonEnd")));
+
+    auto *dates = new QWidget(page);
+    auto *datesLayout = new QHBoxLayout(dates);
+    datesLayout->setContentsMargins(0, 0, 0, 0);
+    datesLayout->addWidget(seasonStart);
+    datesLayout->addWidget(new QLabel(i18nc("Between the first and the last day of the snow season", "to"), dates));
+    datesLayout->addWidget(seasonEnd);
+    datesLayout->addStretch();
+    form->addRow(i18n("From:"), dates);
+
+    // Greyed out rather than hidden, so that what switching the box on would do
+    // is there to read first. The defaults have it off; loading a config that
+    // has it on toggles the box, which is what enables the dates.
+    const auto followSeasonal = [seasonStart, seasonEnd](bool on) {
+        seasonStart->setEnabled(on);
+        seasonEnd->setEnabled(on);
+    };
+    followSeasonal(seasonal->isChecked());
+    connect(seasonal, &QCheckBox::toggled, page, followSeasonal);
 
     return page;
 }

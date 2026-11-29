@@ -5,10 +5,13 @@
 
 #pragma once
 
+#include "season.h"
+
 #include <QString>
 #include <QtGlobal>
 
 #include <algorithm>
+#include <optional>
 
 namespace Snow
 {
@@ -158,6 +161,29 @@ struct Settings
     FlakeStyle flakeStyle = FlakeStyle::Depth;
 
     CapStyle capStyle = CapStyle::Contour;
+
+    /**
+     * Whether it only snows between `seasonStart` and `seasonEnd`.
+     *
+     * Off by default: somebody who switches the effect on in March and sees
+     * nothing would take it for a bug. Outside the season the effect suspends
+     * entirely and its Snowlines are cleared (spec: Behaviour), so a whole
+     * summer costs one armed timer.
+     */
+    bool seasonal = false;
+
+    /** The first and last day it snows on, both included; see inSeason(). */
+    MonthDay seasonStart{11, 15};
+    MonthDay seasonEnd{1, 15};
+
+    /** The season to keep to, or nothing when the effect is not seasonal. */
+    std::optional<Season> season() const
+    {
+        if (!seasonal) {
+            return std::nullopt;
+        }
+        return Season{seasonStart, seasonEnd};
+    }
 };
 
 /**
