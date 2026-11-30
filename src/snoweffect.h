@@ -109,7 +109,14 @@ public:
      * before it; paintRegion() turns either into device pixels, which is all
      * anything past this call is handed.
      */
-    void paintScreen(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport,
+    // KWin 6.8 returns whether painting succeeded; older releases return void.
+#ifdef SNOW_KWIN_PAINT_RETURNS_VOID
+    using PaintResult = void;
+#else
+    using PaintResult = bool;
+#endif
+
+    PaintResult paintScreen(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport,
                      int mask, const KWinRegion &region, KWinOutput *screen) override;
 
     /**
@@ -150,11 +157,11 @@ public:
      * the one point in a frame that is over the desktop and under every window.
      */
 #ifdef SNOW_KWIN_LEGACY_API
-    void paintWindow(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport,
+    PaintResult paintWindow(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport,
                      KWin::EffectWindow *w, int mask, QRegion region,
                      KWin::WindowPaintData &data) override;
 #else
-    void paintWindow(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport,
+    PaintResult paintWindow(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport,
                      KWin::EffectWindow *w, int mask, const KWinRegion &region,
                      KWin::WindowPaintData &data) override;
 #endif
