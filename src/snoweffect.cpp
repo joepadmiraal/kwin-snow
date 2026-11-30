@@ -307,7 +307,7 @@ void SnowEffect::paintScreen(const KWin::RenderTarget &renderTarget, const KWin:
     // so there is nothing here to clip by output.
     if (Snowfall *snowfall = m_snowfalls->snowfallFor(screen)) {
         m_flakePainter->paint(renderTarget, viewport, snowfall->flakes(),
-                              m_settings.flakeStyle, m_paintedRegion);
+                              m_settings.flakeStyle, m_settings.tumbleFlakes, m_paintedRegion);
     }
 }
 

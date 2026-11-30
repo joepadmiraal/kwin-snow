@@ -221,6 +221,8 @@ void Snowfall::step(qreal delta, qreal elapsed, const QList<Catcher *> &catchers
         }
 
         flake.rotation += flake.rotationSpeed * delta;
+        flake.tiltX += flake.tiltXSpeed * delta;
+        flake.tiltY += flake.tiltYSpeed * delta;
 
         wrap(flake);
 
@@ -423,6 +425,18 @@ void Snowfall::respawn(Flake &flake, Entry entry)
     flake.windResponse = random();
     flake.rotation = random() * 2 * std::numbers::pi;
     flake.rotationSpeed = (random() - 0.5) * 1.2;
+
+    // The tumble of `tumbleFlakes`, drawn after everything above so turning
+    // it in does not reshuffle the rest of a Flake. Never quite still on
+    // either axis, or a crystal would hang edge-on as a sliver.
+    const auto tumbleSpeed = [this] {
+        const qreal magnitude = 0.4 + random() * 1.0;
+        return random() < 0.5 ? -magnitude : magnitude;
+    };
+    flake.tiltX = random() * 2 * std::numbers::pi;
+    flake.tiltY = random() * 2 * std::numbers::pi;
+    flake.tiltXSpeed = tumbleSpeed();
+    flake.tiltYSpeed = tumbleSpeed();
 }
 
 void Snowfall::wrap(Flake &flake) const

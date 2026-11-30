@@ -53,6 +53,12 @@
       <default>depth</default>
     </entry>
 
+    <!-- Whether crystal Flakes tumble in three dimensions. Only the crystal
+         style is drawn any differently; see Snow::Settings::tumbleFlakes. -->
+    <entry name="tumbleFlakes" type="Bool">
+      <default>false</default>
+    </entry>
+
     <entry name="capStyle" type="Enum">
       <choices>
         <choice name="shaded"/>

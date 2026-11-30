@@ -104,6 +104,7 @@ plugins, in two tabs.
 | `snowOnPanels` | bool | true |
 | `snowOnDesktop` | bool | true |
 | `flakeStyle` | enum: `blob`, `crystal`, `depth` | `depth` |
+| `tumbleFlakes` | bool | false |
 | `capStyle` | enum: `shaded`, `contour` | `contour` |
 | `density` | int 1–10 | 5 |
 
@@ -118,6 +119,10 @@ plugins, in two tabs.
 | `maxDepth` | int, logical px | 20 |
 | `meltRate` | real, logical px/s, 0 = permanent | 0.05 |
 | `frameRateCap` | int fps | 30 |
+
+`tumbleFlakes` makes `crystal` Flakes tumble about all three axes (an
+orthographic tilt of the sprite) rather than only spinning in the screen plane.
+Other styles are round and are drawn the same either way.
 
 `density` is flakes per unit of screen area, so visual density holds at 1080p and
 4K alike. Wind is noise-driven gusts with per-Flake response, not a constant

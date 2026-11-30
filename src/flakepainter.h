@@ -63,6 +63,8 @@ public:
      * works in (ADR-0001); @a viewport is what turns them into the device
      * pixels the output is actually rendered at.
      *
+     * @a tumble turns `crystal` Flakes about all three axes (spriteFor()).
+     *
      * @a deviceRegion is what KWin is repainting this pass, in device pixels,
      * and the Flakes are scissored to it. Not an optimisation: outside it the
      * buffer already holds this same snow, and drawing over it again blends it
@@ -72,6 +74,7 @@ public:
                const KWin::RenderViewport &viewport,
                const QList<Flake> &flakes,
                FlakeStyle style,
+               bool tumble,
                const KWinRegion &deviceRegion);
 
 private:

@@ -55,6 +55,7 @@ private Q_SLOTS:
     void depthScalesOpacityWithZ();
     void depthNeverOutgrowsItsRadius();
     void onlyCrystalTurns();
+    void onlyATumblingCrystalTilts();
     void crystalIsTighterThanBlob();
     void sizeFollowsTheRadius();
     void blobFadesToNothing();
@@ -130,6 +131,26 @@ void FlakeSpriteTest::onlyCrystalTurns()
     // styles carry the rotation the simulation keeps for them and ignore it.
     QCOMPARE(spriteFor(flake(0.5, 4.0, angle), FlakeStyle::Blob).rotation, 0.0);
     QCOMPARE(spriteFor(flake(0.5, 4.0, angle), FlakeStyle::Depth).rotation, 0.0);
+}
+
+void FlakeSpriteTest::onlyATumblingCrystalTilts()
+{
+    Flake tilted = flake(0.5);
+    tilted.tiltX = 0.7;
+    tilted.tiltY = -1.1;
+
+    const FlakeSprite tumbling = spriteFor(tilted, FlakeStyle::Crystal, true);
+    QCOMPARE(tumbling.tiltX, 0.7);
+    QCOMPARE(tumbling.tiltY, -1.1);
+
+    // Switched off, a crystal spins flat; and a blob is round from every side,
+    // so tumbling one is never asked for whatever the setting says.
+    const auto flat = [](const FlakeSprite &sprite) {
+        return sprite.tiltX == 0.0 && sprite.tiltY == 0.0;
+    };
+    QVERIFY(flat(spriteFor(tilted, FlakeStyle::Crystal, false)));
+    QVERIFY(flat(spriteFor(tilted, FlakeStyle::Blob, true)));
+    QVERIFY(flat(spriteFor(tilted, FlakeStyle::Depth, true)));
 }
 
 void FlakeSpriteTest::crystalIsTighterThanBlob()

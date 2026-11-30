@@ -157,6 +157,13 @@ struct Settings
 
     FlakeStyle flakeStyle = FlakeStyle::Depth;
 
+    /**
+     * Whether `crystal` Flakes tumble about all three axes rather than only
+     * turning flat in the screen plane. Only the crystal is drawn any
+     * differently: a blob is round and looks the same from every side.
+     */
+    bool tumbleFlakes = false;
+
     CapStyle capStyle = CapStyle::Contour;
 };
 

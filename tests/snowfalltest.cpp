@@ -279,7 +279,9 @@ void SnowfallTest::flakesVaryFromOneAnother()
             || flake.z != first.z
             || flake.radius != first.radius
             || flake.windResponse != first.windResponse
-            || flake.rotationSpeed != first.rotationSpeed;
+            || flake.rotationSpeed != first.rotationSpeed
+            || flake.tiltXSpeed != first.tiltXSpeed
+            || flake.tiltYSpeed != first.tiltYSpeed;
     }
     QVERIFY(differs);
 }
@@ -400,6 +402,12 @@ void SnowfallTest::windGustsRatherThanDrifts()
     qreal spread = 0;
     for (int index = 0; index < snowfall.flakes().size(); ++index) {
         const qreal moved = snowfall.flakes().at(index).x - before.at(index).x;
+        // A Flake that started at the right-hand wrap margin was carried past
+        // it and brought back in on the left: pushed right like the rest, but
+        // its x went down by about a screen. Not what is being tested here.
+        if (moved < -s_output.width() / 2) {
+            continue;
+        }
         spread = std::max(spread, std::abs(moved));
         QVERIFY(moved > 0); // the whole field goes with the gust
     }

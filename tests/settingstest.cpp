@@ -131,6 +131,7 @@ void SettingsTest::theSchemaIsTheSpecsTwoTables()
         QStringLiteral("snowOnPanels"),
         QStringLiteral("snowOnDesktop"),
         QStringLiteral("flakeStyle"),
+        QStringLiteral("tumbleFlakes"),
         QStringLiteral("capStyle"),
         QStringLiteral("density"),
         QStringLiteral("fallSpeed"),
@@ -166,6 +167,7 @@ void SettingsTest::everyDefaultIsTheStructsDefault()
 
     QCOMPARE(defaultOf("flakeStyle"), QStringLiteral("depth"));
     QVERIFY(settings.flakeStyle == FlakeStyle::Depth);
+    QCOMPARE(defaultOf("tumbleFlakes"), boolText(settings.tumbleFlakes));
     QCOMPARE(defaultOf("capStyle"), QStringLiteral("contour"));
     QVERIFY(settings.capStyle == CapStyle::Contour);
 

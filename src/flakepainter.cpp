@@ -94,13 +94,33 @@ KWin::GLTexture *FlakePainter::textureFor(FlakeStyle style)
 
 /** Write the two triangles of one sprite over the s_verticesPerFlake at @a out. */
 static void writeFlake(KWin::GLVertex2D *out, const QPointF &centre, qreal half,
-                       qreal rotation, const std::array<QVector2D, 4> &texcoords)
+                       const FlakeSprite &sprite, const std::array<QVector2D, 4> &texcoords)
 {
-    const qreal cosine = std::cos(rotation);
-    const qreal sine = std::sin(rotation);
+    const qreal cosine = std::cos(sprite.rotation);
+    const qreal sine = std::sin(sprite.rotation);
+
+    // Where the sprite's own X and Y axes land on screen: the columns of
+    // Rz(rotation) * Ry(tiltY) * Rx(tiltX), with the depth row dropped -- an
+    // orthographic projection, so a crystal turned edge-on is a sliver. With
+    // no tilt it is the plain rotation, and the extra trigonometry is skipped.
+    qreal ux = cosine, uy = sine; // the image's X axis
+    qreal vx = -sine, vy = cosine; // the image's Y axis
+    if (sprite.tiltX != 0 || sprite.tiltY != 0) {
+        const qreal cx = std::cos(sprite.tiltX), sx = std::sin(sprite.tiltX);
+        const qreal cy = std::cos(sprite.tiltY), sy = std::sin(sprite.tiltY);
+        // Ry * Rx applied to (1,0,0) is (cy, 0, -sy); to (0,1,0) it is
+        // (sy*sx, cx, cy*sx). Only their x and y go on through Rz.
+        const qreal ax = cy, ay = 0;
+        const qreal bx = sy * sx, by = cx;
+        ux = cosine * ax - sine * ay;
+        uy = sine * ax + cosine * ay;
+        vx = cosine * bx - sine * by;
+        vy = sine * bx + cosine * by;
+    }
+
     const auto corner = [&](qreal dx, qreal dy) {
-        return QVector2D(centre.x() + dx * cosine - dy * sine,
-                         centre.y() + dx * sine + dy * cosine);
+        return QVector2D(centre.x() + dx * ux + dy * vx,
+                         centre.y() + dx * uy + dy * vy);
     };
 
     const std::array<QVector2D, 4> corners = {
@@ -143,7 +163,8 @@ static int planeOf(const Flake &flake, int planes)
 }
 
 void FlakePainter::paint(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport,
-                         const QList<Flake> &flakes, FlakeStyle style, const KWinRegion &deviceRegion)
+                         const QList<Flake> &flakes, FlakeStyle style, bool tumble,
+                         const KWinRegion &deviceRegion)
 {
     if (flakes.isEmpty() || !KWin::effects->isOpenGLCompositing()) {
         return;
@@ -230,10 +251,10 @@ void FlakePainter::paint(const KWin::RenderTarget &renderTarget, const KWin::Ren
             continue;
         }
 
-        const FlakeSprite sprite = spriteFor(flake, style);
+        const FlakeSprite sprite = spriteFor(flake, style, tumble);
         const int plane = planeOf(flake, planes);
         writeFlake(vertices + cursor[plane], QPointF(flake.x, flake.y) * scale,
-                   sprite.size * scale / 2, sprite.rotation, texcoords);
+                   sprite.size * scale / 2, sprite, texcoords);
         cursor[plane] += s_verticesPerFlake;
     }
 

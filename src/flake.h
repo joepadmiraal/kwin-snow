@@ -96,6 +96,17 @@ struct Flake
     /** Current angle and angular velocity, in radians. Drawn by `crystal`. */
     qreal rotation = 0;
     qreal rotationSpeed = 0;
+
+    /**
+     * Tilt about the screen's X and Y axes and how fast each turns, in radians
+     * and rad/s. Together with `rotation` they tumble a crystal in three
+     * dimensions; drawn only by `crystal`, and only while `tumbleFlakes` is on.
+     * Stepped regardless, so the setting is a drawing choice and nothing else.
+     */
+    qreal tiltX = 0;
+    qreal tiltY = 0;
+    qreal tiltXSpeed = 0;
+    qreal tiltYSpeed = 0;
 };
 
 } // namespace Snow

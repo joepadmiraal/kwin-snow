@@ -42,10 +42,20 @@ struct FlakeSprite
 
     /** Radians. Only `crystal` turns; the other two styles draw upright. */
     qreal rotation = 0;
+
+    /**
+     * Radians about the screen's X and Y axes. Only `crystal` with
+     * `tumbleFlakes` on tilts; everything else is drawn face on.
+     */
+    qreal tiltX = 0;
+    qreal tiltY = 0;
 };
 
-/** Where and how strongly @a flake is drawn under @a style. */
-FlakeSprite spriteFor(const Flake &flake, FlakeStyle style);
+/**
+ * Where and how strongly @a flake is drawn under @a style, tumbling in three
+ * dimensions if @a tumble and the style is `crystal`.
+ */
+FlakeSprite spriteFor(const Flake &flake, FlakeStyle style, bool tumble = false);
 
 /**
  * The opacity of a Flake at depth @a z under @a style.
