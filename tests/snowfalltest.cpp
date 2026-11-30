@@ -46,6 +46,7 @@ static Settings settings(int density = 5, int fallSpeed = 5, int windStrength = 
 
 // A fixed seed everywhere: the simulation is random, the test is not.
 static constexpr quint32 s_seed = 20260916;
+static constexpr quint32 s_tumbleSeed = 20261130;
 
 /** Run @a seconds of simulation at 30 fps, the effect's default frame rate. */
 static void run(Snowfall &snowfall, qreal seconds, qreal from = 0)
@@ -158,8 +159,8 @@ void SnowfallTest::populationIsPerUnitArea()
 {
     // The point of an area rate: the same density at 1080p and at 4K puts the
     // same number of Flakes over the same amount of screen.
-    const Snowfall hd(QRectF(0, 0, 1920, 1080), settings(), s_seed);
-    const Snowfall uhd(QRectF(0, 0, 3840, 2160), settings(), s_seed);
+    const Snowfall hd(QRectF(0, 0, 1920, 1080), settings(), s_seed, s_tumbleSeed);
+    const Snowfall uhd(QRectF(0, 0, 3840, 2160), settings(), s_seed, s_tumbleSeed);
 
     QCOMPARE(hd.flakes().size(), hd.targetFlakeCount());
     // Four times the area, four times the snow, give or take where the two
@@ -168,19 +169,19 @@ void SnowfallTest::populationIsPerUnitArea()
 
     // And the prototype's own figure, for its own canvas: density 5 over
     // 1600x1000 is 475 Flakes.
-    QCOMPARE(Snowfall(s_output, settings(), s_seed).targetFlakeCount(), 475);
+    QCOMPARE(Snowfall(s_output, settings(), s_seed, s_tumbleSeed).targetFlakeCount(), 475);
 }
 
 void SnowfallTest::populationScalesWithDensity()
 {
-    const int sparse = Snowfall(s_output, settings(1), s_seed).targetFlakeCount();
-    const int dense = Snowfall(s_output, settings(10), s_seed).targetFlakeCount();
+    const int sparse = Snowfall(s_output, settings(1), s_seed, s_tumbleSeed).targetFlakeCount();
+    const int dense = Snowfall(s_output, settings(10), s_seed, s_tumbleSeed).targetFlakeCount();
 
     QCOMPARE(dense, 10 * sparse);
 
     // A density change moves the target, and the population follows it without
     // a new Snowfall; the two tests below are about how it follows it.
-    Snowfall snowfall(s_output, settings(1), s_seed);
+    Snowfall snowfall(s_output, settings(1), s_seed, s_tumbleSeed);
     QCOMPARE(snowfall.targetFlakeCount(), sparse);
     snowfall.setSettings(settings(10));
     QCOMPARE(snowfall.targetFlakeCount(), dense);
@@ -188,7 +189,7 @@ void SnowfallTest::populationScalesWithDensity()
 
 void SnowfallTest::aRaisedDensitySpawnsRatherThanAppears()
 {
-    Snowfall snowfall(s_output, settings(1), s_seed);
+    Snowfall snowfall(s_output, settings(1), s_seed, s_tumbleSeed);
     const int sparse = snowfall.flakes().size();
 
     snowfall.setSettings(settings(10));
@@ -218,7 +219,7 @@ void SnowfallTest::aRaisedDensitySpawnsRatherThanAppears()
 
 void SnowfallTest::aLoweredDensityStopsSpawningRatherThanVanishes()
 {
-    Snowfall snowfall(s_output, settings(10), s_seed);
+    Snowfall snowfall(s_output, settings(10), s_seed, s_tumbleSeed);
     const int dense = snowfall.flakes().size();
 
     snowfall.setSettings(settings(1));
@@ -244,7 +245,7 @@ void SnowfallTest::startsScatteredDownTheOutput()
     // Switching the effect on should look like snow that has been falling for a
     // while, so the first population is spread over the output rather than
     // queued above it.
-    const Snowfall snowfall(s_output, settings(), s_seed);
+    const Snowfall snowfall(s_output, settings(), s_seed, s_tumbleSeed);
 
     int aboveTheMiddle = 0;
     for (const Flake &flake : snowfall.flakes()) {
@@ -264,7 +265,7 @@ void SnowfallTest::flakesVaryFromOneAnother()
 {
     // A few hundred Flakes sharing a size, a sway or a response to the wind
     // read as one sheet rather than as snow.
-    const Snowfall snowfall(s_output, settings(), s_seed);
+    const Snowfall snowfall(s_output, settings(), s_seed, s_tumbleSeed);
     const QList<Flake> &flakes = snowfall.flakes();
     QVERIFY(flakes.size() > 100);
 
@@ -279,14 +280,16 @@ void SnowfallTest::flakesVaryFromOneAnother()
             || flake.z != first.z
             || flake.radius != first.radius
             || flake.windResponse != first.windResponse
-            || flake.rotationSpeed != first.rotationSpeed;
+            || flake.rotationSpeed != first.rotationSpeed
+            || flake.tiltXSpeed != first.tiltXSpeed
+            || flake.tiltYSpeed != first.tiltYSpeed;
     }
     QVERIFY(differs);
 }
 
 void SnowfallTest::flakesFall()
 {
-    Snowfall snowfall(s_output, settings(), s_seed);
+    Snowfall snowfall(s_output, settings(), s_seed, s_tumbleSeed);
     const QList<Flake> before = snowfall.flakes();
 
     snowfall.step(0.1, 0);
@@ -303,7 +306,7 @@ void SnowfallTest::fallSpeedFollowsTheSetting()
     // Blob, so every Flake falls at the setting's speed and the step is exact:
     // 40 + fallSpeed * 34 logical px/s.
     for (const int fallSpeed : {1, 5, 10}) {
-        Snowfall snowfall(s_output, settings(5, fallSpeed, 0, FlakeStyle::Blob), s_seed);
+        Snowfall snowfall(s_output, settings(5, fallSpeed, 0, FlakeStyle::Blob), s_seed, s_tumbleSeed);
         const qreal before = snowfall.flakes().first().y;
 
         snowfall.step(1.0, 0);
@@ -316,8 +319,8 @@ void SnowfallTest::depthStyleVariesFallSpeedByZ()
 {
     // The parallax the `depth` style is named for: near Flakes overtake far
     // ones instead of the whole field descending in lockstep.
-    Snowfall depth(s_output, settings(5, 5, 0, FlakeStyle::Depth), s_seed);
-    Snowfall blob(s_output, settings(5, 5, 0, FlakeStyle::Blob), s_seed);
+    Snowfall depth(s_output, settings(5, 5, 0, FlakeStyle::Depth), s_seed, s_tumbleSeed);
+    Snowfall blob(s_output, settings(5, 5, 0, FlakeStyle::Blob), s_seed, s_tumbleSeed);
 
     const QList<Flake> before = depth.flakes();
     const qreal delta = 0.1;
@@ -353,7 +356,7 @@ void SnowfallTest::previousYIsWhereTheFlakeWas()
 {
     // Ticket 05 tests the segment previousY..y against a Catcher's top surface,
     // so it has to be the previous step's y and not this one's.
-    Snowfall snowfall(s_output, settings(), s_seed);
+    Snowfall snowfall(s_output, settings(), s_seed, s_tumbleSeed);
     snowfall.step(0.1, 0);
     const QList<Flake> before = snowfall.flakes();
 
@@ -393,7 +396,7 @@ void SnowfallTest::windGustsRatherThanDrifts()
 
     // And a Flake actually picks it up: at full strength the field is pushed
     // sideways, and the Flakes that respond most are pushed furthest.
-    Snowfall snowfall(s_output, settings(5, 5, 10, FlakeStyle::Blob), s_seed);
+    Snowfall snowfall(s_output, settings(5, 5, 10, FlakeStyle::Blob), s_seed, s_tumbleSeed);
     const QList<Flake> before = snowfall.flakes();
     snowfall.step(0.1, 5.0); // gustAt(5) is a strong right-hand gust
 
@@ -410,7 +413,7 @@ void SnowfallTest::swaySurvivesNoWind()
 {
     // windStrength 0 stills the gusts, not the Flakes: each one keeps its own
     // flutter, and they do not all flutter the same way.
-    Snowfall snowfall(s_output, settings(5, 5, 0, FlakeStyle::Blob), s_seed);
+    Snowfall snowfall(s_output, settings(5, 5, 0, FlakeStyle::Blob), s_seed, s_tumbleSeed);
     const QList<Flake> before = snowfall.flakes();
 
     snowfall.step(0.1, 1.0);
@@ -431,7 +434,7 @@ void SnowfallTest::flakesNeverLeaveTheirOutput()
     // The rule the per-output simulation exists for (spec: Rendering): whatever
     // the wind does, no Flake ends up over the next output along, where it
     // would be snow falling in mid-air.
-    Snowfall snowfall(s_output, settings(10, 10, 10), s_seed);
+    Snowfall snowfall(s_output, settings(10, 10, 10), s_seed, s_tumbleSeed);
 
     // A margin of a couple of Flake radii outside the edges is the wrap band,
     // which is off-screen; anything beyond it has escaped.
@@ -449,7 +452,7 @@ void SnowfallTest::flakesWrapAroundTheSides()
 {
     // A Flake blown off one side comes back on the other rather than vanishing,
     // so a strong wind does not empty the upwind edge of the output.
-    Snowfall snowfall(s_output, settings(5, 1, 10, FlakeStyle::Blob), s_seed);
+    Snowfall snowfall(s_output, settings(5, 1, 10, FlakeStyle::Blob), s_seed, s_tumbleSeed);
 
     bool wrapped = false;
     const qreal delta = 1.0 / 30.0;
@@ -470,7 +473,7 @@ void SnowfallTest::flakesWrapAroundTheSides()
 
 void SnowfallTest::flakesPassingTheBottomRespawnAboveTheTop()
 {
-    Snowfall snowfall(s_output, settings(5, 10, 0, FlakeStyle::Blob), s_seed);
+    Snowfall snowfall(s_output, settings(5, 10, 0, FlakeStyle::Blob), s_seed, s_tumbleSeed);
     const int count = snowfall.flakes().size();
 
     // Long enough that the Flake that started lowest has gone off the bottom.
@@ -493,7 +496,7 @@ void SnowfallTest::flakesPassingTheBottomRespawnAboveTheTop()
 
 void SnowfallTest::aResizedOutputRetargetsAndRecaptures()
 {
-    Snowfall snowfall(s_output, settings(5, 5, 0, FlakeStyle::Blob), s_seed);
+    Snowfall snowfall(s_output, settings(5, 5, 0, FlakeStyle::Blob), s_seed, s_tumbleSeed);
     QCOMPARE(snowfall.flakes().size(), 475);
 
     // Half the output goes away: the Flakes that were over the half that is
@@ -522,9 +525,9 @@ void SnowfallTest::theSameSeedGivesTheSameSnow()
 {
     // Two outputs of the same size get different seeds, so the same snow does
     // not fall down both of them; that only works if the seed is what decides.
-    Snowfall one(s_output, settings(), 1);
-    Snowfall two(s_output, settings(), 2);
-    Snowfall alsoOne(s_output, settings(), 1);
+    Snowfall one(s_output, settings(), 1, s_tumbleSeed);
+    Snowfall two(s_output, settings(), 2, s_tumbleSeed);
+    Snowfall alsoOne(s_output, settings(), 1, s_tumbleSeed);
 
     run(one, 2);
     run(two, 2);
@@ -543,7 +546,7 @@ void SnowfallTest::flakesLandOnACatcher()
 
     Catcher ground = theGround();
     QList<Catcher *> catchers{&ground};
-    Snowfall snowfall(s_output, config, s_seed);
+    Snowfall snowfall(s_output, config, s_seed, s_tumbleSeed);
 
     QVERIFY(ground.snowline().isEmpty());
     run(snowfall, config, catchers, 20);
@@ -565,7 +568,7 @@ void SnowfallTest::landingDoesNotUseUpTheSnowfall()
 
     Catcher window = wallToWall(500);
     QList<Catcher *> catchers{&window};
-    Snowfall snowfall(s_output, config, s_seed);
+    Snowfall snowfall(s_output, config, s_seed, s_tumbleSeed);
 
     run(snowfall, config, catchers, 10);
     const qreal firstTenSeconds = meanDepth(window);
@@ -604,7 +607,7 @@ void SnowfallTest::aFlakeCrossingTheSurfaceInOneStepStillLands()
     }
 
     QList<Catcher *> catchers{&window};
-    Snowfall snowfall(s_output, config, s_seed);
+    Snowfall snowfall(s_output, config, s_seed, s_tumbleSeed);
     snowfall.setSettings(config);
 
     const QList<Flake> before = snowfall.flakes();
@@ -655,7 +658,7 @@ void SnowfallTest::aThinCapDoesNotLeak()
     Catcher window(CatcherClass::Window, nullptr, nullptr, frame);
     QList<Catcher *> catchers{&window};
 
-    Snowfall snowfall(s_output, config, s_seed);
+    Snowfall snowfall(s_output, config, s_seed, s_tumbleSeed);
     snowfall.setSettings(config);
 
     const qreal delta = 1.0 / 30.0;
@@ -726,7 +729,7 @@ void SnowfallTest::blownInFlakesAreDrawnInFrontOfAWindowOrBehindIt()
         Catcher window(CatcherClass::Window, nullptr, nullptr, frame);
         QList<Catcher *> catchers{&window};
 
-        Snowfall snowfall(s_output, config, s_seed);
+        Snowfall snowfall(s_output, config, s_seed, s_tumbleSeed);
         snowfall.setSettings(config);
 
         const qreal delta = 1.0 / 30.0;
@@ -781,7 +784,7 @@ void SnowfallTest::aDisabledClassIsTransparent()
     Catcher window = wallToWall(500);
     QList<Catcher *> catchers{&ground, &window}; // paint order: the ground is below
 
-    Snowfall snowfall(s_output, config, s_seed);
+    Snowfall snowfall(s_output, config, s_seed, s_tumbleSeed);
     run(snowfall, config, catchers, 20);
 
     // A disabled class is not there at all: Flakes fall through the window and
@@ -816,7 +819,7 @@ void SnowfallTest::aConcealedCatcherIsTransparent()
     Catcher window = wallToWall(500);
     QList<Catcher *> catchers{&ground, &window}; // paint order: the ground is below
 
-    Snowfall snowfall(s_output, config, s_seed);
+    Snowfall snowfall(s_output, config, s_seed, s_tumbleSeed);
     run(snowfall, config, catchers, 30);
 
     const qreal held = meanDepth(window);
@@ -852,7 +855,7 @@ void SnowfallTest::theTopmostCatcherCatchesFirst()
     Catcher inFront(CatcherClass::Window, nullptr, nullptr, QRectF(400, 500, 800, 500));
     QList<Catcher *> catchers{&behind, &inFront}; // paint order, bottom to top
 
-    Snowfall snowfall(QRectF(0, 0, 1600, 1000), config, s_seed);
+    Snowfall snowfall(QRectF(0, 0, 1600, 1000), config, s_seed, s_tumbleSeed);
     run(snowfall, config, catchers, 20);
 
     // Over the overlap the window in front takes everything, so nothing lands
@@ -889,8 +892,8 @@ void SnowfallTest::theDepthStyleBuildsAPileMoreSlowly()
     QList<Catcher *> depthCatchers{&underDepth};
     QList<Catcher *> blobCatchers{&underBlob};
 
-    Snowfall depthSnow(s_output, depth, s_seed);
-    Snowfall blobSnow(s_output, blob, s_seed);
+    Snowfall depthSnow(s_output, depth, s_seed, s_tumbleSeed);
+    Snowfall blobSnow(s_output, blob, s_seed, s_tumbleSeed);
     run(depthSnow, depth, depthCatchers, 30);
     run(blobSnow, blob, blobCatchers, 30);
 
@@ -908,7 +911,7 @@ void SnowfallTest::withoutMeltItFillsToTheMaximumDepthAndStops()
 
     Catcher ground = theGround();
     QList<Catcher *> catchers{&ground};
-    Snowfall snowfall(s_output, config, s_seed);
+    Snowfall snowfall(s_output, config, s_seed, s_tumbleSeed);
 
     run(snowfall, config, catchers, 150);
 
@@ -928,7 +931,7 @@ void SnowfallTest::meltUnderTheSnowfallRateFillsToTheCap()
     const Settings config = settings();
     Catcher window = windowAt(300);
     QList<Catcher *> catchers{&window};
-    Snowfall snowfall(s_output, config, s_seed);
+    Snowfall snowfall(s_output, config, s_seed, s_tumbleSeed);
 
     run(snowfall, config, catchers, 120);
     const qreal filled = meanDepth(window);
@@ -969,7 +972,7 @@ void SnowfallTest::meltOverTheSnowfallRateLeavesItBare()
 
     Catcher window = windowAt(300);
     QList<Catcher *> catchers{&window};
-    Snowfall snowfall(s_output, config, s_seed);
+    Snowfall snowfall(s_output, config, s_seed, s_tumbleSeed);
 
     run(snowfall, config, catchers, 60);
     const qreal settled = meanDepth(window);
@@ -998,7 +1001,7 @@ void SnowfallTest::snowMeltsAwayOnceItStopsFalling()
 
     Catcher window = windowAt(300);
     QList<Catcher *> catchers{&window};
-    Snowfall snowfall(s_output, config, s_seed);
+    Snowfall snowfall(s_output, config, s_seed, s_tumbleSeed);
     run(snowfall, config, catchers, 60);
     QVERIFY(meanDepth(window) > 5.0);
 
@@ -1043,7 +1046,7 @@ void SnowfallTest::aGroundAcrossTheTopWouldTakeTheWholeSnowfall()
 
     // What CatcherRegistry::catchersFor() hands the laptop's Snowfall: its own
     // ground, and not the ground of the monitor above it (ADR-0006).
-    Snowfall snowfall(laptop, config, s_seed);
+    Snowfall snowfall(laptop, config, s_seed, s_tumbleSeed);
     QList<Catcher *> own{&laptopGround};
     run(snowfall, config, own, 20);
 
@@ -1073,7 +1076,7 @@ void SnowfallTest::aGroundAcrossTheTopWouldTakeTheWholeSnowfall()
     // the outputs.
     QList<Catcher *> everything{&takenExternal, &takenLaptop};
 
-    Snowfall taken(laptop, config, s_seed);
+    Snowfall taken(laptop, config, s_seed, s_tumbleSeed);
     // Long enough for the initial population to have finished falling: it is
     // scattered down the output rather than queued above it, so those Flakes do
     // reach the laptop's own ground -- and they are the snow that was briefly
@@ -1104,7 +1107,7 @@ void SnowfallTest::shedSnowIsThrownAndThenFalls()
 {
     // Still air, so anything sideways is the throw.
     const Settings config = settings(1, 5, 0);
-    Snowfall snowfall(s_output, config, s_seed);
+    Snowfall snowfall(s_output, config, s_seed, s_tumbleSeed);
     const int before = snowfall.flakes().size();
 
     // A Column 8 px deep, off the right edge of a window flung left.

@@ -76,7 +76,7 @@ qreal flakeOpacity(qreal z, FlakeStyle style)
     return s_farOpacity + s_opacityRange * z;
 }
 
-FlakeSprite spriteFor(const Flake &flake, FlakeStyle style)
+FlakeSprite spriteFor(const Flake &flake, FlakeStyle style, bool tumble)
 {
     const bool parallax = style == FlakeStyle::Depth;
     const qreal radius = parallax
@@ -90,6 +90,11 @@ FlakeSprite spriteFor(const Flake &flake, FlakeStyle style)
     // would cost a trigonometric pair per Flake per frame to produce exactly
     // the image it already had.
     sprite.rotation = style == FlakeStyle::Crystal ? flake.rotation : 0.0;
+    // The same goes for tilting: only a crystal has a face to turn away.
+    if (style == FlakeStyle::Crystal && tumble) {
+        sprite.tiltX = flake.tiltX;
+        sprite.tiltY = flake.tiltY;
+    }
     return sprite;
 }
 

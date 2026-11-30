@@ -57,11 +57,12 @@ void SnowfallRegistry::addOutput(KWinOutput *output)
         outputGeometryChanged(output);
     });
 
-    // Its own seed, so two outputs of the same size do not get the same snow
+    // Its own seeds, so two outputs of the same size do not get the same snow
     // falling down both of them.
     const quint32 seed = QRandomGenerator::global()->generate();
+    const quint32 tumbleSeed = QRandomGenerator::global()->generate();
     OutputSnowfall &entry = m_outputs[output];
-    entry.snowfall = std::make_unique<Snowfall>(output->geometryF(), m_settings, seed);
+    entry.snowfall = std::make_unique<Snowfall>(output->geometryF(), m_settings, seed, tumbleSeed);
 
     qCDebug(KWIN_EFFECT_SNOW).noquote()
         << "Snowfall on" << output->name() << "--" << entry.snowfall->describe();
