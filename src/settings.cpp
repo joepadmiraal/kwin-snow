@@ -123,8 +123,11 @@ QString describeSettings(const Settings &settings)
                      .arg(settings.density)
                      .arg(settings.fallSpeed)
                      .arg(settings.windStrength));
-    parts.append(QStringLiteral("crystals %1")
-                     .arg(settings.tumbleFlakes ? QStringLiteral("tumble") : QStringLiteral("spin flat")));
+    // Only crystals tumble, so there is nothing to say about it otherwise.
+    if (settings.flakeStyle == FlakeStyle::Crystal) {
+        parts.append(QStringLiteral("crystals %1")
+                         .arg(settings.tumbleFlakes ? QStringLiteral("tumble") : QStringLiteral("spin flat")));
+    }
     parts.append(QStringLiteral("blown flakes %1 windows")
                      .arg(settings.flakesInFrontOfWindows ? QStringLiteral("in front of")
                                                           : QStringLiteral("behind")));
