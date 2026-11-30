@@ -47,8 +47,11 @@ public:
      * A Snowfall over @a geometry, already full: the initial population is
      * scattered down the output rather than queued above it, so switching the
      * effect on looks like snow that has been falling for a while.
+     *
+     * @a tumbleSeed seeds the tumble of `tumbleFlakes` alone, so the tumble
+     * leaves everything @a seed gives exactly as it was.
      */
-    Snowfall(const QRectF &geometry, const Settings &settings, quint32 seed);
+    Snowfall(const QRectF &geometry, const Settings &settings, quint32 seed, quint32 tumbleSeed);
 
     QRectF geometry() const
     {
@@ -188,9 +191,17 @@ private:
     /** A number in [0, 1). */
     qreal random();
 
+    /**
+     * A number in [0, 1), from a stream of its own, for the tumble of
+     * `tumbleFlakes`. Drawn from apart from random() so the tumble leaves
+     * every other value a seed gives exactly as it was.
+     */
+    qreal tumbleRandom();
+
     QRectF m_geometry;
     Settings m_settings;
     QRandomGenerator m_random;
+    QRandomGenerator m_tumbleRandom;
     QList<Flake> m_flakes;
 
     /**

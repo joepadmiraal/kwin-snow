@@ -132,10 +132,11 @@ static constexpr qreal s_driftFloor = 1.0;
 // between one dump and the next.
 static constexpr int s_describedFlakes = 3;
 
-Snowfall::Snowfall(const QRectF &geometry, const Settings &settings, quint32 seed)
+Snowfall::Snowfall(const QRectF &geometry, const Settings &settings, quint32 seed, quint32 tumbleSeed)
     : m_geometry(geometry)
     , m_settings(settings)
     , m_random(seed)
+    , m_tumbleRandom(tumbleSeed)
 {
     // Scattered, not queued above the top edge: switching the effect on should
     // look like snow that has been falling for a while, not like snow that
@@ -426,15 +427,16 @@ void Snowfall::respawn(Flake &flake, Entry entry)
     flake.rotation = random() * 2 * std::numbers::pi;
     flake.rotationSpeed = (random() - 0.5) * 1.2;
 
-    // The tumble of `tumbleFlakes`, drawn after everything above so turning
-    // it in does not reshuffle the rest of a Flake. Never quite still on
-    // either axis, or a crystal would hang edge-on as a sliver.
+    // The tumble of `tumbleFlakes`, drawn from a generator of its own so it
+    // does not move any other value a seed gives, for this Flake or a later
+    // one. Never quite still on either axis, or a crystal would hang edge-on
+    // as a sliver.
     const auto tumbleSpeed = [this] {
-        const qreal magnitude = 0.4 + random() * 1.0;
-        return random() < 0.5 ? -magnitude : magnitude;
+        const qreal magnitude = 0.4 + tumbleRandom() * 1.0;
+        return tumbleRandom() < 0.5 ? -magnitude : magnitude;
     };
-    flake.tiltX = random() * 2 * std::numbers::pi;
-    flake.tiltY = random() * 2 * std::numbers::pi;
+    flake.tiltX = tumbleRandom() * 2 * std::numbers::pi;
+    flake.tiltY = tumbleRandom() * 2 * std::numbers::pi;
     flake.tiltXSpeed = tumbleSpeed();
     flake.tiltYSpeed = tumbleSpeed();
 }
@@ -459,6 +461,11 @@ void Snowfall::wrap(Flake &flake) const
 qreal Snowfall::random()
 {
     return m_random.generateDouble();
+}
+
+qreal Snowfall::tumbleRandom()
+{
+    return m_tumbleRandom.generateDouble();
 }
 
 QString Snowfall::describe() const
