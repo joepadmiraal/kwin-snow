@@ -5,17 +5,14 @@
 
 #pragma once
 
+#include "kwincompat.h"
+
 #include "framepacer.h"
 
 #include <QObject>
 #include <QTimer>
 
 #include <unordered_map>
-
-namespace KWin
-{
-class LogicalOutput;
-}
 
 namespace Snow
 {
@@ -86,7 +83,7 @@ public:
      * Asking is claiming, so it is asked once per output per frame; postPaint
      * is where the claim is spent.
      */
-    bool isDue(KWin::LogicalOutput *output, FramePacer::Clock::time_point now);
+    bool isDue(KWinOutput *output, FramePacer::Clock::time_point now);
 
     /**
      * Report that a frame of @a output has been rendered at @a now, which is
@@ -101,7 +98,7 @@ public:
      * along with, and the schedule has to know those frames happened or it
      * would ask for frames in between them.
      */
-    void frameRendered(KWin::LogicalOutput *output, FramePacer::Clock::time_point now);
+    void frameRendered(KWinOutput *output, FramePacer::Clock::time_point now);
 
 private:
     /**
@@ -135,11 +132,11 @@ private:
         FramePacer::Clock::time_point decided{};
     };
 
-    void addOutput(KWin::LogicalOutput *output);
-    void removeOutput(KWin::LogicalOutput *output);
+    void addOutput(KWinOutput *output);
+    void removeOutput(KWinOutput *output);
 
     /** Pace @a output at the cap, snapped to that output's own refresh rate. */
-    void pace(KWin::LogicalOutput *output, Schedule &schedule) const;
+    void pace(KWinOutput *output, Schedule &schedule) const;
 
     /** Wait for the earliest of the schedules, or stop if there is nothing to wait for. */
     void arm(FramePacer::Clock::time_point now);
@@ -147,7 +144,7 @@ private:
     /** Ask KWin for a frame. The one place that does. */
     void requestFrame();
 
-    std::unordered_map<KWin::LogicalOutput *, Schedule> m_schedules;
+    std::unordered_map<KWinOutput *, Schedule> m_schedules;
 
     /**
      * Single-shot and re-armed frame by frame, because each wait is measured

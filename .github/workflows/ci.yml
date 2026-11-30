@@ -9,8 +9,19 @@ permissions:
 
 jobs:
   build:
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
-    container: ubuntu:26.04
+    container: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # KWin 6.6: the current API (KWin::LogicalOutput, KWin::Region).
+          - name: Ubuntu 26.04 (KWin 6.6)
+            image: ubuntu:26.04
+          # KWin 6.3: the legacy API, built with SNOW_KWIN_LEGACY_API.
+          - name: Debian 13 (KWin 6.3)
+            image: debian:13
 
     steps:
       - name: Check out source

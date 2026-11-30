@@ -5,6 +5,8 @@
 
 #pragma once
 
+#include "kwincompat.h"
+
 #include "settings.h"
 
 #include <QList>
@@ -17,7 +19,6 @@ class QMatrix4x4;
 namespace KWin
 {
 class GLTexture;
-class Region;
 class RenderTarget;
 class RenderViewport;
 struct GLVertex2D;
@@ -72,7 +73,7 @@ public:
                const Catcher &catcher,
                const Settings &settings,
                qreal opacity,
-               const KWin::Region &deviceRegion);
+               const KWinRegion &deviceRegion);
 
 private:
     /**

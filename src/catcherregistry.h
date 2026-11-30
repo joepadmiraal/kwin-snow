@@ -5,6 +5,8 @@
 
 #pragma once
 
+#include "kwincompat.h"
+
 #include "catcher.h"
 #include "settings.h"
 
@@ -19,7 +21,6 @@
 namespace KWin
 {
 class EffectWindow;
-class LogicalOutput;
 }
 
 namespace Snow
@@ -73,13 +74,13 @@ public:
      * Columns outside an output are simply never hit, because a Flake never
      * leaves the output it belongs to.
      */
-    QList<Catcher *> catchersFor(KWin::LogicalOutput *output) const;
+    QList<Catcher *> catchersFor(KWinOutput *output) const;
 
     /** The Catcher for @a window, or nullptr when that window catches nothing. */
     Catcher *catcherFor(KWin::EffectWindow *window) const;
 
     /** The ground Catcher of @a output, or nullptr when the output is gone. */
-    Catcher *ground(KWin::LogicalOutput *output) const;
+    Catcher *ground(KWinOutput *output) const;
 
     /**
      * Settle every Catcher on @a output for @a delta seconds -- relaxation and
@@ -91,7 +92,7 @@ public:
      * Catcher belongs to exactly one of them, so this settles each Snowline
      * exactly once however many outputs are drawing.
      */
-    QList<ShedSnow> settle(KWin::LogicalOutput *output, qreal delta, const Settings &settings);
+    QList<ShedSnow> settle(KWinOutput *output, qreal delta, const Settings &settings);
 
 private:
     /**
@@ -102,11 +103,11 @@ private:
      * walk with and without a filter -- and because the walk is also where each
      * Catcher is asked once a frame whether anybody can see it.
      */
-    QList<Catcher *> collect(const KWin::LogicalOutput *output) const;
+    QList<Catcher *> collect(const KWinOutput *output) const;
 
-    void addOutput(KWin::LogicalOutput *output);
-    void removeOutput(KWin::LogicalOutput *output);
-    void outputGeometryChanged(KWin::LogicalOutput *output);
+    void addOutput(KWinOutput *output);
+    void removeOutput(KWinOutput *output);
+    void outputGeometryChanged(KWinOutput *output);
 
     void trackWindow(KWin::EffectWindow *window);
     void forgetWindow(KWin::EffectWindow *window);
@@ -128,7 +129,7 @@ private:
      * because a window belongs to whichever outputs it lies over rather than to
      * the one KWin happens to call its screen.
      */
-    static bool catchesOver(const Catcher *catcher, const KWin::LogicalOutput *output);
+    static bool catchesOver(const Catcher *catcher, const KWinOutput *output);
 
     /**
      * Whether @a window is off screen right now: hidden, minimised, put away by
@@ -139,9 +140,9 @@ private:
 
     static std::optional<CatcherClass> classify(const KWin::EffectWindow *window);
     static bool isTopEdgePanel(const QRectF &frameGeometry, const QRectF &outputGeometry);
-    static QRectF groundGeometry(const KWin::LogicalOutput *output);
+    static QRectF groundGeometry(const KWinOutput *output);
 
-    std::unordered_map<KWin::LogicalOutput *, std::unique_ptr<Catcher>> m_grounds;
+    std::unordered_map<KWinOutput *, std::unique_ptr<Catcher>> m_grounds;
     std::unordered_map<KWin::EffectWindow *, std::unique_ptr<Catcher>> m_windowCatchers;
 };
 

@@ -5,6 +5,8 @@
 
 #pragma once
 
+#include "kwincompat.h"
+
 #include "flake.h"
 #include "settings.h"
 
@@ -20,7 +22,6 @@ struct GLVertex2D;
 namespace KWin
 {
 class GLTexture;
-class Region;
 class RenderTarget;
 class RenderViewport;
 }
@@ -71,7 +72,7 @@ public:
                const KWin::RenderViewport &viewport,
                const QList<Flake> &flakes,
                FlakeStyle style,
-               const KWin::Region &deviceRegion);
+               const KWinRegion &deviceRegion);
 
 private:
     /** A sprite texture, and whether making it has already been tried. */

@@ -2,29 +2,10 @@ cmake_minimum_required(VERSION 3.20)
 
 project(kwin-effect-snow VERSION 0.2.0 LANGUAGES CXX)
 
-set(SNOW_PACKAGE_VERSION "${PROJECT_VERSION}" CACHE STRING "Version used for distributable packages")
-set(CPACK_PACKAGE_NAME "kwin-effect-snow")
-set(CPACK_PACKAGE_VERSION "${SNOW_PACKAGE_VERSION}")
-set(CPACK_PACKAGE_VENDOR "Snow contributors")
-set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Native KWin effect that renders falling snow")
-set(CPACK_PACKAGE_DESCRIPTION "Snow is a native C++ KWin effect that renders falling snow and accumulation on windows and panels.")
-set(CPACK_PACKAGE_CONTACT "Joep Admiraal <joep@groovytunes.nl>")
-set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE")
-set(CPACK_PACKAGE_INSTALL_DIRECTORY "kwin-effect-snow")
-set(CPACK_PACKAGE_FILE_NAME "kwin-effect-snow-${SNOW_PACKAGE_VERSION}")
 
-# These are runtime dependencies only. CPack never puts Qt, KDE Frameworks,
-# or KWin libraries in the package; the effect must use the host installation.
-set(CPACK_DEBIAN_PACKAGE_ARCHITECTURE "amd64")
-set(CPACK_DEBIAN_PACKAGE_DEPENDS "kwin-common (>= 4:6.6), kwin-common (<< 4:6.7), kwin-wayland | kwin-x11, libqt6core6t64, libqt6gui6t64, libkf6configcore6, libkf6coreaddons6, libkf6configwidgets6, libkf6i18n6, libkf6kcmutils6")
-set(CPACK_RPM_PACKAGE_ARCHITECTURE "x86_64")
-set(CPACK_RPM_PACKAGE_REQUIRES "kwin >= 6.7, kwin < 6.8, qt6-qtbase, kf6-kconfig, kf6-kcoreaddons, kf6-kconfigwidgets, kf6-ki18n, kf6-kcmutils")
-set(CPACK_RPM_PACKAGE_LICENSE "GPL-2.0-or-later")
-
-include(CPack)
-
-set(QT_MIN_VERSION 6.10.0)
-set(KF_MIN_VERSION 6.22.0)
+# The floor is Debian 13's Qt and Frameworks; nothing here needs newer.
+set(QT_MIN_VERSION 6.8.0)
+set(KF_MIN_VERSION 6.13.0)
 
 # Default to installing into the user's home rather than ECM's system prefix.
 # KWin only finds effects there when QT_PLUGIN_PATH names it -- tools/dev.sh
@@ -62,6 +43,45 @@ find_package(KF6 ${KF_MIN_VERSION} REQUIRED COMPONENTS
 # See docs/adr/0002-native-cpp-effect-accepting-abi-churn.md.
 find_package(KWin REQUIRED)
 message(STATUS "Building against KWin ${KWin_VERSION}")
+
+set(SNOW_PACKAGE_VERSION "${PROJECT_VERSION}" CACHE STRING "Version used for distributable packages")
+set(CPACK_PACKAGE_NAME "kwin-effect-snow")
+set(CPACK_PACKAGE_VERSION "${SNOW_PACKAGE_VERSION}")
+set(CPACK_PACKAGE_VENDOR "Snow contributors")
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Native KWin effect that renders falling snow")
+set(CPACK_PACKAGE_DESCRIPTION "Snow is a native C++ KWin effect that renders falling snow and accumulation on windows and panels.")
+set(CPACK_PACKAGE_CONTACT "Joep Admiraal <joep@groovytunes.nl>")
+set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE")
+set(CPACK_PACKAGE_INSTALL_DIRECTORY "kwin-effect-snow")
+set(CPACK_PACKAGE_FILE_NAME "kwin-effect-snow-${SNOW_PACKAGE_VERSION}")
+
+# These are runtime dependencies only. CPack never puts Qt, KDE Frameworks,
+# or KWin libraries in the package; the effect must use the host installation.
+#
+# The plugin only loads into the KWin minor it was built against (ADR-0002), so
+# the KWin pin is derived from that build rather than written down. The library
+# dependencies of a .deb are worked out by dpkg-shlibdeps, because their package
+# names differ between Debian and Ubuntu (libqt6gui6 vs libqt6gui6t64).
+math(EXPR _snow_kwin_next_minor "${KWin_VERSION_MINOR} + 1")
+set(_snow_kwin_floor "${KWin_VERSION_MAJOR}.${KWin_VERSION_MINOR}")
+set(_snow_kwin_ceiling "${KWin_VERSION_MAJOR}.${_snow_kwin_next_minor}")
+set(CPACK_DEBIAN_PACKAGE_ARCHITECTURE "amd64")
+set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
+set(CPACK_DEBIAN_PACKAGE_DEPENDS "kwin-common (>= 4:${_snow_kwin_floor}), kwin-common (<< 4:${_snow_kwin_ceiling}), kwin-wayland | kwin-x11")
+set(CPACK_RPM_PACKAGE_ARCHITECTURE "x86_64")
+set(CPACK_RPM_PACKAGE_REQUIRES "kwin >= ${_snow_kwin_floor}, kwin < ${_snow_kwin_ceiling}, qt6-qtbase, kf6-kconfig, kf6-kcoreaddons, kf6-kconfigwidgets, kf6-ki18n, kf6-kcmutils")
+set(CPACK_RPM_PACKAGE_LICENSE "GPL-2.0-or-later")
+
+include(CPack)
+
+# KWin 6.6 renamed Output to LogicalOutput, moved paint regions from QRegion in
+# logical pixels to KWin::Region in device pixels, and changed several effect
+# virtuals with them. Everything that compiles against KWin -- the tests that
+# link catcher.cpp included -- has to agree on which side of that it is, so it
+# is set for the whole tree. See src/kwincompat.h.
+if(KWin_VERSION VERSION_LESS 6.6.0)
+    add_compile_definitions(SNOW_KWIN_LEGACY_API)
+endif()
 
 # KWin's PluginEffectLoader scans the "kwin/effects/plugins" namespace under
 # every Qt library path, giving:

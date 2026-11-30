@@ -14,7 +14,9 @@
 #include <QVector2D>
 #include <QVector4D>
 
+#ifndef SNOW_KWIN_LEGACY_API
 #include <core/region.h>
+#endif
 #include <core/rendertarget.h>
 #include <core/renderviewport.h>
 #include <effect/effecthandler.h>
@@ -69,7 +71,7 @@ KWin::GLTexture *CapPainter::profileTexture()
 
 void CapPainter::paint(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport,
                        const QMatrix4x4 &modelViewProjection, const Catcher &catcher,
-                       const Settings &settings, qreal opacity, const KWin::Region &deviceRegion)
+                       const Settings &settings, qreal opacity, const KWinRegion &deviceRegion)
 {
     if (!KWin::effects->isOpenGLCompositing() || opacity <= 0) {
         return;

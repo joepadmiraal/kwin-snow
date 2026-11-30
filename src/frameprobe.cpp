@@ -9,7 +9,9 @@
 #include "snowlogging.h"
 
 #include <core/output.h>
+#ifndef SNOW_KWIN_LEGACY_API
 #include <core/region.h>
+#endif
 
 #include <algorithm>
 #include <cstdlib>
@@ -31,6 +33,29 @@ static constexpr double s_frameBudget = 0.75;
 
 // How often the frames that were not worth a line of their own are summed up.
 static constexpr std::chrono::seconds s_summaryInterval(1);
+
+// The rects of a region, which QRegion is itself and KWin::Region hands out.
+#ifdef SNOW_KWIN_LEGACY_API
+static const QRegion &rectsOf(const QRegion &region)
+{
+    return region;
+}
+
+static int rectCount(const QRegion &region)
+{
+    return region.rectCount();
+}
+#else
+static auto rectsOf(const KWin::Region &region)
+{
+    return region.rects();
+}
+
+static int rectCount(const KWin::Region &region)
+{
+    return int(region.rects().size());
+}
+#endif
 
 static double milliseconds(std::chrono::steady_clock::duration duration)
 {
@@ -66,7 +91,7 @@ bool FrameProbe::isEnabled()
     return enabled;
 }
 
-void FrameProbe::beginFrame(KWin::LogicalOutput *output, bool due, std::chrono::milliseconds presentTime,
+void FrameProbe::beginFrame(KWinOutput *output, bool due, std::chrono::milliseconds presentTime,
                             int frameRateCap)
 {
     if (!isEnabled()) {
@@ -126,28 +151,28 @@ void FrameProbe::simulated()
     m_simulated = std::chrono::steady_clock::now();
 }
 
-void FrameProbe::requested(const KWin::Region &paint)
+void FrameProbe::requested(const KWinRegion &paint)
 {
     if (!isEnabled()) {
         return;
     }
 
-    m_paintRects = int(paint.rects().size());
+    m_paintRects = rectCount(paint);
 
     double pixels = 0;
-    for (const KWin::Rect &rect : paint.rects()) {
+    for (const KWinRect &rect : rectsOf(paint)) {
         pixels += double(rect.width()) * double(rect.height());
     }
     m_paintMegapixels = pixels / 1.0e6;
 }
 
-void FrameProbe::painted(const KWin::Region &region)
+void FrameProbe::painted(const KWinRegion &region)
 {
     if (!isEnabled()) {
         return;
     }
 
-    m_paintedRects = int(region.rects().size());
+    m_paintedRects = rectCount(region);
 }
 
 void FrameProbe::marked(int translucentWindows, bool ground)

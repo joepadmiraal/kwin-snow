@@ -5,18 +5,14 @@
 
 #pragma once
 
+#include "kwincompat.h"
+
 #include <QString>
 
 #include <array>
 #include <chrono>
 #include <optional>
 #include <unordered_map>
-
-namespace KWin
-{
-class LogicalOutput;
-class Region;
-}
 
 namespace Snow
 {
@@ -74,7 +70,7 @@ public:
      * pacing itself uses, so a gap this calls wide is one the pacing meant to
      * be narrow.
      */
-    void beginFrame(KWin::LogicalOutput *output, bool due, std::chrono::milliseconds presentTime,
+    void beginFrame(KWinOutput *output, bool due, std::chrono::milliseconds presentTime,
                     int frameRateCap);
 
     /** The Snowfall has been advanced and the Snowlines settled. */
@@ -85,7 +81,7 @@ public:
      * in the global logical pixels `ScreenPrePaintData::paint` is kept in, not
      * in the device pixels the output is rendered at.
      */
-    void requested(const KWin::Region &paint);
+    void requested(const KWinRegion &paint);
 
     /**
      * @a region is what KWin settled on repainting, in the output's own device
@@ -101,7 +97,7 @@ public:
      * in asks for a handful of Cap headroom strips and is painted over
      * whatever else was damaged.
      */
-    void painted(const KWin::Region &region);
+    void painted(const KWinRegion &region);
 
     /**
      * What the effect asked KWin to paint differently this frame: @a
@@ -179,10 +175,10 @@ private:
 
     void summarise(Output &output, std::chrono::steady_clock::time_point now);
 
-    std::unordered_map<KWin::LogicalOutput *, Output> m_outputs;
+    std::unordered_map<KWinOutput *, Output> m_outputs;
 
     /** The frame between beginFrame() and endFrame(), which is never two. */
-    KWin::LogicalOutput *m_output = nullptr;
+    KWinOutput *m_output = nullptr;
     /**
      * That frame's entry in m_outputs, set with m_output and cleared with it.
      *

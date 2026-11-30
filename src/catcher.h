@@ -5,6 +5,8 @@
 
 #pragma once
 
+#include "kwincompat.h"
+
 #include "settings.h"
 #include "snowline.h"
 
@@ -14,7 +16,6 @@
 namespace KWin
 {
 class EffectWindow;
-class LogicalOutput;
 }
 
 namespace Snow
@@ -77,7 +78,7 @@ QString windowLabel(const KWin::EffectWindow *window);
 class Catcher
 {
 public:
-    Catcher(CatcherClass catcherClass, KWin::EffectWindow *window, KWin::LogicalOutput *output, const QRectF &geometry);
+    Catcher(CatcherClass catcherClass, KWin::EffectWindow *window, KWinOutput *output, const QRectF &geometry);
 
     CatcherClass catcherClass() const
     {
@@ -91,11 +92,11 @@ public:
     }
 
     /** The output this Catcher is on. The simulation is per output (spec: Rendering). */
-    KWin::LogicalOutput *output() const
+    KWinOutput *output() const
     {
         return m_output;
     }
-    void setOutput(KWin::LogicalOutput *output)
+    void setOutput(KWinOutput *output)
     {
         m_output = output;
     }
@@ -243,7 +244,7 @@ public:
 private:
     const CatcherClass m_catcherClass;
     KWin::EffectWindow *const m_window;
-    KWin::LogicalOutput *m_output;
+    KWinOutput *m_output;
     QRectF m_geometry;
     Snowline m_snowline;
     bool m_concealed = false;

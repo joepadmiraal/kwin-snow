@@ -9,7 +9,11 @@
 #include "settings.h"
 #include "snowlogging.h"
 
+#include "kwincompat.h"
+
+#ifndef SNOW_KWIN_LEGACY_API
 #include <core/region.h>
+#endif
 #include <effect/effect.h>
 
 #include <chrono>
@@ -100,9 +104,13 @@ public:
      * z-order setting (ADR-0003). The spec calls this a postPaintScreen pass,
      * which is the same point in the frame; it is here because this is the call
      * KWin hands a render target and a viewport to.
+     *
+     * @a region is in device pixels from KWin 6.6 and in global logical ones
+     * before it; paintRegion() turns either into device pixels, which is all
+     * anything past this call is handed.
      */
     void paintScreen(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport,
-                     int mask, const KWin::Region &deviceRegion, KWin::LogicalOutput *screen) override;
+                     int mask, const KWinRegion &region, KWinOutput *screen) override;
 
     /**
      * Stops the window about to be painted from claiming to be opaque up to
@@ -117,7 +125,11 @@ public:
      * it can skip repainting what is behind -- the Cap it is about to be asked
      * to draw over its own top edge included.
      */
-#ifdef SNOW_KWIN_PREPAINT_HAS_PRESENT_TIME
+    // KWin before 6.6 hands no RenderView over (SNOW_KWIN_LEGACY_API).
+#if defined(SNOW_KWIN_LEGACY_API)
+    void prePaintWindow(KWin::EffectWindow *w, KWin::WindowPrePaintData &data,
+                        std::chrono::milliseconds presentTime) override;
+#elif defined(SNOW_KWIN_PREPAINT_HAS_PRESENT_TIME)
     void prePaintWindow(KWin::RenderView *view, KWin::EffectWindow *w, KWin::WindowPrePaintData &data,
                         std::chrono::milliseconds presentTime) override;
     void prePaintWindow(KWin::RenderView *view, KWin::EffectWindow *w, KWin::WindowPrePaintData &data);
@@ -137,9 +149,15 @@ public:
      * The ground's Cap is drawn here too, just after the wallpaper, which is
      * the one point in a frame that is over the desktop and under every window.
      */
+#ifdef SNOW_KWIN_LEGACY_API
     void paintWindow(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport,
-                     KWin::EffectWindow *w, int mask, const KWin::Region &deviceRegion,
+                     KWin::EffectWindow *w, int mask, QRegion region,
                      KWin::WindowPaintData &data) override;
+#else
+    void paintWindow(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport,
+                     KWin::EffectWindow *w, int mask, const KWinRegion &region,
+                     KWin::WindowPaintData &data) override;
+#endif
 
     /**
      * Reports the frame to the FrameClock of the output it was for, which is
@@ -163,6 +181,13 @@ public:
     int requestedEffectChainPosition() const override;
 
 private:
+    /**
+     * The part of prePaintWindow() that is the same on every KWin: a window
+     * wearing a Cap is marked translucent so KWin does not treat it as an
+     * opaque occluder of the Cap's own strip.
+     */
+    void keepCapUnoccluded(KWin::EffectWindow *w, KWin::WindowPrePaintData &data);
+
     /**
      * The Catcher whose Cap @a window should be wearing right now, or nullptr
      * when it should be wearing none: it is a Panel that has auto-hidden, or
@@ -189,7 +214,7 @@ private:
      * exactly when a settling pile needs less of it or a growing one needs
      * more.
      */
-    KWin::Region capHeadroomRegion(KWin::LogicalOutput *output) const;
+    KWinRegion capHeadroomRegion(KWinOutput *output) const;
 
     /**
      * Start, stop or re-pace the clock the animation runs on.
@@ -225,7 +250,7 @@ private:
     Settings m_settings;
 
     /** The output whose frame is being painted, for the ground's Cap. */
-    KWin::LogicalOutput *m_paintedOutput = nullptr;
+    KWinOutput *m_paintedOutput = nullptr;
     /**
      * Whether the pass being painted is an offscreen render of the output --
      * a PipeWire screencast, a screenshot, the colour picker -- rather than the
@@ -254,7 +279,7 @@ private:
      * inside paintWindow. Everything this effect draws is clipped to it; see
      * paintRegion() and FlakePainter's scissor for what happens otherwise.
      */
-    KWin::Region m_paintedRegion;
+    KWinRegion m_paintedRegion;
 
     /**
      * Per-frame timing, for hitches nothing in here accounts for.

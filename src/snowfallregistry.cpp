@@ -36,8 +36,8 @@ SnowfallRegistry::SnowfallRegistry(const Settings &settings, QObject *parent)
     : QObject(parent)
     , m_settings(settings)
 {
-    const QList<KWin::LogicalOutput *> screens = KWin::effects->screens();
-    for (KWin::LogicalOutput *output : screens) {
+    const QList<KWinOutput *> screens = KWin::effects->screens();
+    for (KWinOutput *output : screens) {
         addOutput(output);
     }
 
@@ -47,13 +47,13 @@ SnowfallRegistry::SnowfallRegistry(const Settings &settings, QObject *parent)
 
 SnowfallRegistry::~SnowfallRegistry() = default;
 
-void SnowfallRegistry::addOutput(KWin::LogicalOutput *output)
+void SnowfallRegistry::addOutput(KWinOutput *output)
 {
     if (m_outputs.contains(output)) {
         return;
     }
 
-    connect(output, &KWin::LogicalOutput::geometryChanged, this, [this, output] {
+    connect(output, &KWinOutput::geometryChanged, this, [this, output] {
         outputGeometryChanged(output);
     });
 
@@ -67,7 +67,7 @@ void SnowfallRegistry::addOutput(KWin::LogicalOutput *output)
         << "Snowfall on" << output->name() << "--" << entry.snowfall->describe();
 }
 
-void SnowfallRegistry::removeOutput(KWin::LogicalOutput *output)
+void SnowfallRegistry::removeOutput(KWinOutput *output)
 {
     disconnect(output, nullptr, this, nullptr);
     // Flakes do not drift between outputs, so an output going away takes its
@@ -77,7 +77,7 @@ void SnowfallRegistry::removeOutput(KWin::LogicalOutput *output)
     qCDebug(KWIN_EFFECT_SNOW).noquote() << "Snowfall gone with output" << output->name();
 }
 
-void SnowfallRegistry::outputGeometryChanged(KWin::LogicalOutput *output)
+void SnowfallRegistry::outputGeometryChanged(KWinOutput *output)
 {
     const auto it = m_outputs.find(output);
     if (it != m_outputs.end()) {
@@ -85,7 +85,7 @@ void SnowfallRegistry::outputGeometryChanged(KWin::LogicalOutput *output)
     }
 }
 
-Snowfall *SnowfallRegistry::snowfallFor(KWin::LogicalOutput *output) const
+Snowfall *SnowfallRegistry::snowfallFor(KWinOutput *output) const
 {
     const auto it = m_outputs.find(output);
     return it == m_outputs.end() ? nullptr : it->second.snowfall.get();
@@ -96,8 +96,8 @@ QList<Snowfall *> SnowfallRegistry::snowfalls() const
     QList<Snowfall *> result;
     result.reserve(int(m_outputs.size()));
 
-    const QList<KWin::LogicalOutput *> screens = KWin::effects->screens();
-    for (KWin::LogicalOutput *output : screens) {
+    const QList<KWinOutput *> screens = KWin::effects->screens();
+    for (KWinOutput *output : screens) {
         if (Snowfall *snowfall = snowfallFor(output)) {
             result.append(snowfall);
         }
@@ -122,7 +122,7 @@ qreal SnowfallRegistry::elapsedAt(std::chrono::milliseconds presentTime)
     return std::chrono::duration<qreal>(presentTime - *m_origin).count();
 }
 
-qreal SnowfallRegistry::advance(KWin::LogicalOutput *output, std::chrono::milliseconds presentTime, const QList<Catcher *> &catchers)
+qreal SnowfallRegistry::advance(KWinOutput *output, std::chrono::milliseconds presentTime, const QList<Catcher *> &catchers)
 {
     const qreal elapsed = elapsedAt(presentTime);
 

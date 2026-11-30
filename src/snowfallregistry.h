@@ -5,6 +5,8 @@
 
 #pragma once
 
+#include "kwincompat.h"
+
 #include "settings.h"
 #include "snowfall.h"
 
@@ -15,11 +17,6 @@
 #include <memory>
 #include <optional>
 #include <unordered_map>
-
-namespace KWin
-{
-class LogicalOutput;
-}
 
 namespace Snow
 {
@@ -57,7 +54,7 @@ public:
     ~SnowfallRegistry() override;
 
     /** The Snowfall over @a output, or nullptr when there is no such output. */
-    Snowfall *snowfallFor(KWin::LogicalOutput *output) const;
+    Snowfall *snowfallFor(KWinOutput *output) const;
 
     /** Every Snowfall, in the order KWin lists its outputs. */
     QList<Snowfall *> snowfalls() const;
@@ -83,7 +80,7 @@ public:
      * are per output and so is the frame, but the Snowlines belong to Catchers
      * and are settled by whoever owns those.
      */
-    qreal advance(KWin::LogicalOutput *output, std::chrono::milliseconds presentTime, const QList<Catcher *> &catchers);
+    qreal advance(KWinOutput *output, std::chrono::milliseconds presentTime, const QList<Catcher *> &catchers);
 
 private:
     /** A Snowfall and when it was last stepped, on the registry's clock. */
@@ -93,14 +90,14 @@ private:
         qreal lastElapsed = -1;
     };
 
-    void addOutput(KWin::LogicalOutput *output);
-    void removeOutput(KWin::LogicalOutput *output);
-    void outputGeometryChanged(KWin::LogicalOutput *output);
+    void addOutput(KWinOutput *output);
+    void removeOutput(KWinOutput *output);
+    void outputGeometryChanged(KWinOutput *output);
 
     /** Seconds since the first frame the registry ever saw. */
     qreal elapsedAt(std::chrono::milliseconds presentTime);
 
-    std::unordered_map<KWin::LogicalOutput *, OutputSnowfall> m_outputs;
+    std::unordered_map<KWinOutput *, OutputSnowfall> m_outputs;
     Settings m_settings;
     std::optional<std::chrono::milliseconds> m_origin;
 };

@@ -38,8 +38,14 @@ Suspension::Suspension(QObject *parent)
     // compositor without input, but this is a plugin and a null dereference in
     // here takes the whole session down.
     if (KWin::input()) {
+#ifdef SNOW_KWIN_LEGACY_API
+        // Before 6.6 there is no operating mode to pick: every detector
+        // registered with the input redirection follows inhibitors.
+        m_idleDetector = std::make_unique<KWin::IdleDetector>(s_idleTimeout);
+#else
         m_idleDetector = std::make_unique<KWin::IdleDetector>(s_idleTimeout,
                                                               KWin::IdleDetector::OperatingMode::FollowsInhibitors);
+#endif
 
         connect(m_idleDetector.get(), &KWin::IdleDetector::idle, this, [this] {
             m_isIdle = true;

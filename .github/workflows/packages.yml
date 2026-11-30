@@ -10,9 +10,18 @@ permissions:
 
 jobs:
   deb:
-    name: Ubuntu 26.04 amd64
+    name: ${{ matrix.name }} amd64
     runs-on: ubuntu-latest
-    container: ubuntu:26.04
+    container: ${{ matrix.image }}
+    strategy:
+      matrix:
+        include:
+          - name: Ubuntu 26.04
+            image: ubuntu:26.04
+            slug: ubuntu-26.04
+          - name: Debian 13
+            image: debian:13
+            slug: debian-13
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -49,12 +58,14 @@ jobs:
           dpkg-deb --info "$deb"
           dpkg-deb --contents "$deb" | grep -F '/usr/lib/x86_64-linux-gnu/qt6/plugins/kwin/effects/plugins/snow.so'
           dpkg-deb --contents "$deb" | grep -F '/usr/lib/x86_64-linux-gnu/qt6/plugins/kwin/effects/configs/kwin_snow_config.so'
-          install -D "$deb" "dist/kwin-effect-snow-${GITHUB_REF_NAME#v}-ubuntu-26.04-amd64.deb"
+          # Every dependency has to resolve on this distribution, by name and version.
+          DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y "./${deb#./}"
+          install -D "$deb" "dist/kwin-effect-snow-${GITHUB_REF_NAME#v}-${{ matrix.slug }}-amd64.deb"
 
       - name: Upload Debian package
         uses: actions/upload-artifact@v4
         with:
-          name: ubuntu-26.04-amd64
+          name: ${{ matrix.slug }}-amd64
           path: dist/*.deb
           if-no-files-found: error
 

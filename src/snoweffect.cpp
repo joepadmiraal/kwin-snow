@@ -99,8 +99,8 @@ void chainPrePaintScreen(EffectsHandler *handler, KWin::ScreenPrePaintData &data
 }
 
 /**
- * What a frame painted with @a mask over @a deviceRegion may actually put on
- * screen.
+ * What a frame painted with @a mask over @a region may actually put on screen,
+ * in device pixels.
  *
  * Normally that is the region itself: KWin repaints what has changed since the
  * buffer it is drawing into was last shown, and everything outside it is
@@ -112,12 +112,22 @@ void chainPrePaintScreen(EffectsHandler *handler, KWin::ScreenPrePaintData &data
  * where the output ends up on screen. The whole render target is the honest
  * answer there, and clipping to it is the no-op it should be.
  */
-KWin::Region paintRegion(const KWin::RenderViewport &viewport, int mask, const KWin::Region &deviceRegion)
+KWinRegion paintRegion(const KWin::RenderViewport &viewport, int mask, const KWinRegion &region)
 {
+#ifdef SNOW_KWIN_LEGACY_API
+    // Before 6.6 the region is in global logical pixels and the scissor wants
+    // device ones, which is the mapping KWin's own item renderer does on it.
+    // A transformed screen is handed an infinite region, which does not map.
     if (mask & KWin::Scene::PAINT_SCREEN_TRANSFORMED) {
-        return KWin::Region(viewport.deviceRect());
+        return QRegion(viewport.mapToRenderTarget(viewport.renderRect()).toAlignedRect());
     }
-    return deviceRegion;
+    return viewport.mapToRenderTarget(region);
+#else
+    if (mask & KWin::Scene::PAINT_SCREEN_TRANSFORMED) {
+        return KWinRegion(viewport.deviceRect());
+    }
+    return region;
+#endif
 }
 
 /**
@@ -145,6 +155,7 @@ bool isDisplayFrame(const PrePaintData &data)
     }
 }
 
+#ifndef SNOW_KWIN_LEGACY_API
 template<typename EffectsHandler>
 void chainPrePaintWindow(EffectsHandler *handler, KWin::RenderView *view, KWin::EffectWindow *window,
                          KWin::WindowPrePaintData &data, std::chrono::milliseconds presentTime)
@@ -158,6 +169,7 @@ void chainPrePaintWindow(EffectsHandler *handler, KWin::RenderView *view, KWin::
         handler->prePaintWindow(view, window, data);
     }
 }
+#endif
 
 } // namespace
 
@@ -266,7 +278,7 @@ void SnowEffect::prePaintScreen(KWin::ScreenPrePaintData &data)
 }
 
 void SnowEffect::paintScreen(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport,
-                             int mask, const KWin::Region &deviceRegion, KWin::LogicalOutput *screen)
+                             int mask, const KWinRegion &region, KWinOutput *screen)
 {
     // The ground Catcher is per output, and its Cap goes down in paintWindow,
     // which is not told which output it is painting; prePaintScreen kept it.
@@ -275,7 +287,7 @@ void SnowEffect::paintScreen(const KWin::RenderTarget &renderTarget, const KWin:
     // What this frame may put on screen, which every draw below clips itself
     // to. Kept rather than passed because the Caps go down inside the call
     // below, and paintWindow is handed a region of the window's own.
-    m_paintedRegion = paintRegion(viewport, mask, deviceRegion);
+    m_paintedRegion = paintRegion(viewport, mask, region);
 
     // What KWin settled on repainting, which is neither what the effect asked
     // for in prePaintScreen nor in the same coordinates -- and is what both
@@ -288,7 +300,7 @@ void SnowEffect::paintScreen(const KWin::RenderTarget &renderTarget, const KWin:
     // enabled Catcher class is Solid, so no Flake is ever behind a window to
     // begin with (ADR-0003). The Caps are drawn from inside this call, each in
     // its own Catcher's pass.
-    KWin::effects->paintScreen(renderTarget, viewport, mask, deviceRegion, screen);
+    KWin::effects->paintScreen(renderTarget, viewport, mask, region, screen);
 
     // The Flakes of this output and no others. A Flake belongs to one Snowfall
     // for the whole of its life and never crosses to another (spec: Rendering),
@@ -299,8 +311,7 @@ void SnowEffect::paintScreen(const KWin::RenderTarget &renderTarget, const KWin:
     }
 }
 
-void SnowEffect::prePaintWindow(KWin::RenderView *view, KWin::EffectWindow *w,
-                                KWin::WindowPrePaintData &data, std::chrono::milliseconds presentTime)
+void SnowEffect::keepCapUnoccluded(KWin::EffectWindow *w, KWin::WindowPrePaintData &data)
 {
     if (cappedCatcher(w)) {
         ++m_translucentWindows;
@@ -312,7 +323,20 @@ void SnowEffect::prePaintWindow(KWin::RenderView *view, KWin::EffectWindow *w,
         // opaque occluder (see ADR-0005).
         data.setTranslucent();
     }
+}
 
+#ifdef SNOW_KWIN_LEGACY_API
+void SnowEffect::prePaintWindow(KWin::EffectWindow *w, KWin::WindowPrePaintData &data,
+                                std::chrono::milliseconds presentTime)
+{
+    keepCapUnoccluded(w, data);
+    KWin::effects->prePaintWindow(w, data, presentTime);
+}
+#else
+void SnowEffect::prePaintWindow(KWin::RenderView *view, KWin::EffectWindow *w,
+                                KWin::WindowPrePaintData &data, std::chrono::milliseconds presentTime)
+{
+    keepCapUnoccluded(w, data);
     chainPrePaintWindow(KWin::effects, view, w, data, presentTime);
 }
 
@@ -320,12 +344,19 @@ void SnowEffect::prePaintWindow(KWin::RenderView *view, KWin::EffectWindow *w, K
 {
     prePaintWindow(view, w, data, monotonicMilliseconds());
 }
+#endif
 
+#ifdef SNOW_KWIN_LEGACY_API
 void SnowEffect::paintWindow(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport,
-                             KWin::EffectWindow *w, int mask, const KWin::Region &deviceRegion,
+                             KWin::EffectWindow *w, int mask, QRegion region,
                              KWin::WindowPaintData &data)
+#else
+void SnowEffect::paintWindow(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport,
+                             KWin::EffectWindow *w, int mask, const KWinRegion &region,
+                             KWin::WindowPaintData &data)
+#endif
 {
-    KWin::effects->paintWindow(renderTarget, viewport, w, mask, deviceRegion, data);
+    KWin::effects->paintWindow(renderTarget, viewport, w, mask, region, data);
 
     // The ground's Cap lies on the desktop: over the wallpaper and under every
     // window. The wallpaper is itself a window -- plasmashell's desktop window,
@@ -379,9 +410,9 @@ const Catcher *SnowEffect::cappedGround() const
     return capIsVisible(ground->snowline()) ? ground : nullptr;
 }
 
-KWin::Region SnowEffect::capHeadroomRegion(KWin::LogicalOutput *output) const
+KWinRegion SnowEffect::capHeadroomRegion(KWinOutput *output) const
 {
-    KWin::Region region;
+    KWinRegion region;
 
     for (const Catcher *catcher : m_catchers->catchersFor(output)) {
         // The same two questions cappedCatcher() and cappedGround() ask of a
@@ -412,7 +443,7 @@ KWin::Region SnowEffect::capHeadroomRegion(KWin::LogicalOutput *output) const
         // frame every time somebody else repaints.
         const QRectF strip(geometry.left(), geometry.top() - headroom, geometry.width(),
                            headroom + s_capUnderlap);
-        region += KWin::Rect(strip.toAlignedRect());
+        region += KWinRect(strip.toAlignedRect());
     }
 
     return region;

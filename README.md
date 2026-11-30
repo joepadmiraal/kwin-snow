@@ -27,12 +27,14 @@ The first supported package targets are x86_64 builds of:
 | Platform | KDE/Plasma and KWin line | Package |
 | --- | --- | --- |
 | Ubuntu/Kubuntu 26.04 LTS | Plasma 6.6, KWin 6.6.x | `.deb` from the [release page](../../releases) |
+| Debian 13 (trixie) | Plasma 6.3, KWin 6.3.x | `.deb` from the [release page](../../releases) |
 | Fedora KDE 44 | Plasma 6.7, KWin 6.7.x | `.rpm` from the [release page](../../releases) |
 | Arch Linux | Rolling Plasma/KWin, currently 6.7.x | Arch package from the [release page](../../releases) |
 
 ## Installation
 
-On Ubuntu/Kubuntu, install the `.deb` with `apt` (or open it in Discover):
+On Ubuntu/Kubuntu or Debian, install the `.deb` built for your distribution
+with `apt` (or open it in Discover):
 
 ```sh
 sudo apt install ./kwin-effect-snow-*.deb

@@ -60,7 +60,7 @@ QString windowLabel(const KWin::EffectWindow *window)
     return windowClass.isEmpty() ? QStringLiteral("<unnamed>") : windowClass;
 }
 
-Catcher::Catcher(CatcherClass catcherClass, KWin::EffectWindow *window, KWin::LogicalOutput *output, const QRectF &geometry)
+Catcher::Catcher(CatcherClass catcherClass, KWin::EffectWindow *window, KWinOutput *output, const QRectF &geometry)
     : m_catcherClass(catcherClass)
     , m_window(window)
     , m_output(output)

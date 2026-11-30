@@ -9,10 +9,13 @@
 #include "snowlogging.h"
 
 #include <QMatrix4x4>
+#include <QTransform>
 #include <QVector2D>
 #include <QVector4D>
 
+#ifndef SNOW_KWIN_LEGACY_API
 #include <core/region.h>
+#endif
 #include <core/rendertarget.h>
 #include <core/renderviewport.h>
 #include <effect/effecthandler.h>
@@ -116,6 +119,23 @@ static void writeFlake(KWin::GLVertex2D *out, const QPointF &centre, qreal half,
     }
 }
 
+/** The bounding rect of @a deviceRegion, in global logical pixels. */
+static auto logicalBounds(const KWin::RenderViewport &viewport, const KWinRegion &deviceRegion)
+{
+#ifdef SNOW_KWIN_LEGACY_API
+    // KWin before 6.6 maps logical to device and not back. The mapping is
+    // affine -- an offset, the output's scale and its rotation -- so three
+    // points pin it down and its inverse is the way back.
+    const QPointF origin = viewport.mapToRenderTarget(QPointF(0, 0));
+    const QPointF xAxis = viewport.mapToRenderTarget(QPointF(1, 0)) - origin;
+    const QPointF yAxis = viewport.mapToRenderTarget(QPointF(0, 1)) - origin;
+    const QTransform toDevice(xAxis.x(), xAxis.y(), yAxis.x(), yAxis.y(), origin.x(), origin.y());
+    return toDevice.inverted().mapRect(QRectF(deviceRegion.boundingRect()));
+#else
+    return viewport.mapFromDeviceCoordinates(KWin::RectF(deviceRegion.boundingRect()));
+#endif
+}
+
 /** Which depth plane @a flake is drawn in, of @a planes. */
 static int planeOf(const Flake &flake, int planes)
 {
@@ -123,7 +143,7 @@ static int planeOf(const Flake &flake, int planes)
 }
 
 void FlakePainter::paint(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport,
-                         const QList<Flake> &flakes, FlakeStyle style, const KWin::Region &deviceRegion)
+                         const QList<Flake> &flakes, FlakeStyle style, const KWinRegion &deviceRegion)
 {
     if (flakes.isEmpty() || !KWin::effects->isOpenGLCompositing()) {
         return;
@@ -152,9 +172,8 @@ void FlakePainter::paint(const KWin::RenderTarget &renderTarget, const KWin::Ren
     // built at all, which is most of them on the small repaints something else
     // asks for.
     static constexpr qreal s_clipMargin = 32;
-    const KWin::RectF logicalClip =
-        viewport.mapFromDeviceCoordinates(KWin::RectF(deviceRegion.boundingRect()))
-            .marginsAdded(QMarginsF(s_clipMargin, s_clipMargin, s_clipMargin, s_clipMargin));
+    const auto logicalClip = logicalBounds(viewport, deviceRegion)
+                                 .marginsAdded(QMarginsF(s_clipMargin, s_clipMargin, s_clipMargin, s_clipMargin));
 
     // An image uploaded into a texture arrives upside down, so the corners of
     // the sprite come from the texture's own matrix rather than from 0 and 1.

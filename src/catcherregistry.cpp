@@ -24,8 +24,8 @@ static constexpr qreal s_topEdgeTolerance = 1.0;
 CatcherRegistry::CatcherRegistry(QObject *parent)
     : QObject(parent)
 {
-    const QList<KWin::LogicalOutput *> screens = KWin::effects->screens();
-    for (KWin::LogicalOutput *output : screens) {
+    const QList<KWinOutput *> screens = KWin::effects->screens();
+    for (KWinOutput *output : screens) {
         addOutput(output);
     }
 
@@ -48,7 +48,7 @@ CatcherRegistry::CatcherRegistry(QObject *parent)
 
 CatcherRegistry::~CatcherRegistry() = default;
 
-QList<Catcher *> CatcherRegistry::collect(const KWin::LogicalOutput *output) const
+QList<Catcher *> CatcherRegistry::collect(const KWinOutput *output) const
 {
     // Everything, when nobody named an output.
     const auto wanted = [output](const Catcher *catcher) {
@@ -59,8 +59,8 @@ QList<Catcher *> CatcherRegistry::collect(const KWin::LogicalOutput *output) con
     result.reserve(int(m_grounds.size() + m_windowCatchers.size()));
 
     // The ground is below everything, and there is one per output.
-    const QList<KWin::LogicalOutput *> screens = KWin::effects->screens();
-    for (KWin::LogicalOutput *screen : screens) {
+    const QList<KWinOutput *> screens = KWin::effects->screens();
+    for (KWinOutput *screen : screens) {
         Catcher *catcher = ground(screen);
         if (catcher && wanted(catcher)) {
             result.append(catcher);
@@ -116,7 +116,7 @@ QList<Catcher *> CatcherRegistry::catchers() const
     return collect(nullptr);
 }
 
-QList<Catcher *> CatcherRegistry::catchersFor(KWin::LogicalOutput *output) const
+QList<Catcher *> CatcherRegistry::catchersFor(KWinOutput *output) const
 {
     // The same walk as above rather than that walk and then a filter over what
     // it produced: the paint order and the once-a-frame concealment are the
@@ -142,7 +142,7 @@ bool CatcherRegistry::isConcealed(const KWin::EffectWindow *window)
         || !window->isOnCurrentActivity();
 }
 
-bool CatcherRegistry::catchesOver(const Catcher *catcher, const KWin::LogicalOutput *output)
+bool CatcherRegistry::catchesOver(const Catcher *catcher, const KWinOutput *output)
 {
     if (catcher->catcherClass() == CatcherClass::Ground) {
         return catcher->output() == output;
@@ -163,13 +163,13 @@ Catcher *CatcherRegistry::catcherFor(KWin::EffectWindow *window) const
     return it == m_windowCatchers.end() ? nullptr : it->second.get();
 }
 
-Catcher *CatcherRegistry::ground(KWin::LogicalOutput *output) const
+Catcher *CatcherRegistry::ground(KWinOutput *output) const
 {
     const auto it = m_grounds.find(output);
     return it == m_grounds.end() ? nullptr : it->second.get();
 }
 
-QList<ShedSnow> CatcherRegistry::settle(KWin::LogicalOutput *output, qreal delta, const Settings &settings)
+QList<ShedSnow> CatcherRegistry::settle(KWinOutput *output, qreal delta, const Settings &settings)
 {
     QList<ShedSnow> shed;
     if (delta <= 0) {
@@ -195,13 +195,13 @@ QList<ShedSnow> CatcherRegistry::settle(KWin::LogicalOutput *output, qreal delta
     return shed;
 }
 
-void CatcherRegistry::addOutput(KWin::LogicalOutput *output)
+void CatcherRegistry::addOutput(KWinOutput *output)
 {
     if (m_grounds.contains(output)) {
         return;
     }
 
-    connect(output, &KWin::LogicalOutput::geometryChanged, this, [this, output] {
+    connect(output, &KWinOutput::geometryChanged, this, [this, output] {
         outputGeometryChanged(output);
     });
 
@@ -209,7 +209,7 @@ void CatcherRegistry::addOutput(KWin::LogicalOutput *output)
     logCatchers(QStringLiteral("output %1 added").arg(output->name()));
 }
 
-void CatcherRegistry::removeOutput(KWin::LogicalOutput *output)
+void CatcherRegistry::removeOutput(KWinOutput *output)
 {
     const QString name = output->name();
 
@@ -233,7 +233,7 @@ void CatcherRegistry::removeOutput(KWin::LogicalOutput *output)
         Qt::QueuedConnection);
 }
 
-void CatcherRegistry::outputGeometryChanged(KWin::LogicalOutput *output)
+void CatcherRegistry::outputGeometryChanged(KWinOutput *output)
 {
     if (Catcher *catcher = ground(output)) {
         catcher->setGeometry(groundGeometry(output));
@@ -276,7 +276,7 @@ void CatcherRegistry::refreshWindow(KWin::EffectWindow *window)
         return;
     }
 
-    KWin::LogicalOutput *output = window->screen();
+    KWinOutput *output = window->screen();
     const QRectF geometry = window->frameGeometry();
 
     if (it == m_windowCatchers.end()) {
@@ -347,7 +347,7 @@ std::optional<CatcherClass> CatcherRegistry::classify(const KWin::EffectWindow *
     }
 
     if (window->isDock()) {
-        const KWin::LogicalOutput *output = window->screen();
+        const KWinOutput *output = window->screen();
         if (!output || isTopEdgePanel(window->frameGeometry(), output->geometryF())) {
             return std::nullopt;
         }
@@ -380,7 +380,7 @@ bool CatcherRegistry::isTopEdgePanel(const QRectF &frameGeometry, const QRectF &
     return horizontal && frameGeometry.top() <= outputGeometry.top() + s_topEdgeTolerance;
 }
 
-QRectF CatcherRegistry::groundGeometry(const KWin::LogicalOutput *output)
+QRectF CatcherRegistry::groundGeometry(const KWinOutput *output)
 {
     // The ground catches on the bottom edge of its output: a zero-height strip,
     // so that geometry().top() is the landing line for every class alike.

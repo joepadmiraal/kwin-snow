@@ -38,6 +38,14 @@ will need a rebuild, occasionally a source fix, on each KWin minor bump. That is
 a deliberate trade; see
 [ADR-0002](adr/0002-native-cpp-effect-accepting-abi-churn.md).
 
+KWin 6.6 renamed the effect-facing `Output` to `LogicalOutput`, replaced
+`QRegion` with its own `Region`, and moved paint regions from logical to device
+pixels. The source builds on both sides of that: CMake defines
+`SNOW_KWIN_LEGACY_API` for KWin older than 6.6, `src/kwincompat.h` gives the
+types names that hold on either, and the few places where 6.3 differs in more
+than a name are `#ifdef`ed where they occur. CI builds and tests KWin 6.6
+(Ubuntu 26.04) and KWin 6.3 (Debian 13); 6.4 and 6.5 are not built anywhere.
+
 ## Tests
 
 `Catcher`, `Snowline`, `Snowfall`, the Flake sprites and the Cap contour are

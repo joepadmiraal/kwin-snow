@@ -22,8 +22,8 @@ FrameClock::FrameClock(int frameRateCap, QObject *parent)
     m_timer.setTimerType(Qt::PreciseTimer);
     connect(&m_timer, &QTimer::timeout, this, &FrameClock::requestFrame);
 
-    const QList<KWin::LogicalOutput *> screens = KWin::effects->screens();
-    for (KWin::LogicalOutput *output : screens) {
+    const QList<KWinOutput *> screens = KWin::effects->screens();
+    for (KWinOutput *output : screens) {
         addOutput(output);
     }
 
@@ -33,7 +33,7 @@ FrameClock::FrameClock(int frameRateCap, QObject *parent)
 
 FrameClock::~FrameClock() = default;
 
-void FrameClock::addOutput(KWin::LogicalOutput *output)
+void FrameClock::addOutput(KWinOutput *output)
 {
     const auto [it, added] = m_schedules.try_emplace(output, Schedule{FramePacer(m_frameRateCap)});
     if (!added) {
@@ -42,7 +42,7 @@ void FrameClock::addOutput(KWin::LogicalOutput *output)
 
     // A mode switch changes the only cadence a frame can be delivered on, so
     // the schedule that is snapped to it has to be worked out again.
-    connect(output, &KWin::LogicalOutput::currentModeChanged, this, [this, output] {
+    connect(output, &KWinOutput::currentModeChanged, this, [this, output] {
         const auto changed = m_schedules.find(output);
         if (changed != m_schedules.end()) {
             pace(output, changed->second);
@@ -59,14 +59,14 @@ void FrameClock::addOutput(KWin::LogicalOutput *output)
     arm(now);
 }
 
-void FrameClock::removeOutput(KWin::LogicalOutput *output)
+void FrameClock::removeOutput(KWinOutput *output)
 {
     disconnect(output, nullptr, this, nullptr);
     m_schedules.erase(output);
     arm(FramePacer::Clock::now());
 }
 
-void FrameClock::pace(KWin::LogicalOutput *output, Schedule &schedule) const
+void FrameClock::pace(KWinOutput *output, Schedule &schedule) const
 {
     // The cap says how often the snow may move; the refresh rate says when a
     // frame can be delivered at all, and only the two together make a schedule
@@ -111,7 +111,7 @@ void FrameClock::setRunning(bool running)
     requestFrame();
 }
 
-bool FrameClock::isDue(KWin::LogicalOutput *output, FramePacer::Clock::time_point now)
+bool FrameClock::isDue(KWinOutput *output, FramePacer::Clock::time_point now)
 {
     if (!m_running) {
         return false;
@@ -135,7 +135,7 @@ bool FrameClock::isDue(KWin::LogicalOutput *output, FramePacer::Clock::time_poin
     return schedule.animating;
 }
 
-void FrameClock::frameRendered(KWin::LogicalOutput *output, FramePacer::Clock::time_point now)
+void FrameClock::frameRendered(KWinOutput *output, FramePacer::Clock::time_point now)
 {
     if (!m_running) {
         return;
