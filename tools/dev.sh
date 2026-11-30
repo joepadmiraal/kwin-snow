@@ -7,14 +7,15 @@
 # kills only the nested window.
 #
 # Usage: tools/dev.sh [options] [-- extra kwin_wayland args]
+#
+#   --kde              build against and run the KDE in ~/kde/usr (kde-builder)
+#   --kde-prefix DIR   same, for a KDE installed under DIR
+#
 # See docs/development.md.
 
 set -euo pipefail
 
 REPO="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-BUILD_DIR="${BUILD_DIR:-$REPO/build}"
-PREFIX="${PREFIX:-$HOME/.local}"
-DEV_HOME="${DEV_HOME:-$BUILD_DIR/dev-home}"
 
 WIDTH=1600
 HEIGHT=1000
@@ -23,6 +24,7 @@ OUTPUTS=1
 APP="konsole"
 DO_BUILD=1
 WITH_PANEL=0
+KDE_PREFIX=""
 EXTRA=()
 
 while [[ $# -gt 0 ]]; do
@@ -34,15 +36,51 @@ while [[ $# -gt 0 ]]; do
         --app)      APP="$2";     shift 2 ;;
         --panel)    WITH_PANEL=1; shift ;;
         --no-build) DO_BUILD=0;   shift ;;
+        --kde)      KDE_PREFIX="$HOME/kde/usr"; shift ;;
+        --kde-prefix) KDE_PREFIX="$2"; shift 2 ;;
         --)         shift; EXTRA=("$@"); break ;;
         -h|--help)
-            sed -n '2,12p' "${BASH_SOURCE[0]}" | sed 's/^# \?//'
+            sed -n '2,14p' "${BASH_SOURCE[0]}" | sed 's/^# \?//'
             exit 0 ;;
         *)
             echo "dev.sh: unknown option '$1'" >&2
             exit 2 ;;
     esac
 done
+
+if [[ -n "$KDE_PREFIX" ]]; then
+    # Build against, and run inside, a KDE built from source (kde-builder)
+    # instead of the system one. It gets its own build dir and install prefix
+    # so the system-KWin build in build/ and ~/.local is left alone.
+    KDE_PREFIX="$(realpath -- "$KDE_PREFIX")"
+    if [[ ! -x "$KDE_PREFIX/bin/kwin_wayland" ]]; then
+        echo "dev.sh: no kwin_wayland under $KDE_PREFIX/bin -- build it with 'kde-builder kwin'." >&2
+        exit 1
+    fi
+    BUILD_DIR="${BUILD_DIR:-$REPO/build-kde}"
+    PREFIX="${PREFIX:-$BUILD_DIR/prefix}"
+
+    # What kde-builder's prefix.sh sets, derived from the prefix itself.
+    KDE_LIB="$KDE_PREFIX/lib/$(gcc -print-multiarch 2>/dev/null || echo x86_64-linux-gnu)"
+    export PATH="$KDE_PREFIX/bin:$PATH"
+    export CMAKE_PREFIX_PATH="$KDE_PREFIX${CMAKE_PREFIX_PATH:+:$CMAKE_PREFIX_PATH}"
+    export XDG_DATA_DIRS="$KDE_PREFIX/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+    export XDG_CONFIG_DIRS="$KDE_PREFIX/etc/xdg:${XDG_CONFIG_DIRS:-/etc/xdg}"
+    export QT_PLUGIN_PATH="$KDE_LIB/plugins${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}"
+    export QML2_IMPORT_PATH="$KDE_LIB/qml${QML2_IMPORT_PATH:+:$QML2_IMPORT_PATH}"
+
+    # CMake reads CMAKE_PREFIX_PATH only on the first configure, so a build dir
+    # that already found the system KWin would silently keep using it.
+    if [[ -f "$BUILD_DIR/CMakeCache.txt" ]] \
+        && ! grep -q "^KWin_DIR:PATH=$KDE_PREFIX/" "$BUILD_DIR/CMakeCache.txt"; then
+        echo "dev.sh: $BUILD_DIR was configured against another KWin; remove it and rerun." >&2
+        exit 1
+    fi
+fi
+
+BUILD_DIR="${BUILD_DIR:-$REPO/build}"
+PREFIX="${PREFIX:-$HOME/.local}"
+DEV_HOME="${DEV_HOME:-$BUILD_DIR/dev-home}"
 
 if [[ -z "${WAYLAND_DISPLAY:-}" ]]; then
     echo "dev.sh: WAYLAND_DISPLAY is unset; this script nests inside a running Wayland session." >&2
@@ -78,6 +116,7 @@ snowEnabled=true
 LatencyPolicy=Low
 EOF
 
+echo "dev.sh: $(command -v kwin_wayland): $(kwin_wayland --version 2>/dev/null | head -1)"
 echo "dev.sh: launching nested kwin_wayland (${WIDTH}x${HEIGHT}, scale $SCALE, $OUTPUTS output(s))"
 echo "dev.sh: config home $DEV_HOME  --  close the nested window to stop"
 

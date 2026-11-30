@@ -133,6 +133,8 @@ Options:
 | `--app CMD` | Program to launch inside (default `konsole`) |
 | `--panel` | Run `plasmashell` inside, to get a real Panel to catch snow |
 | `--no-build` | Skip build and install, just launch |
+| `--kde` | Build against and run the KDE that `kde-builder` installed in `~/kde/usr` (see below) |
+| `--kde-prefix DIR` | Same as `--kde`, for a KDE installed under `DIR` |
 | `-- ARGS` | Pass the rest through to `kwin_wayland` |
 
 The script keeps the nested session isolated in two ways, so the live session is
@@ -140,6 +142,19 @@ never touched: `XDG_CONFIG_HOME` points at `build/dev-home`, which holds a
 throwaway `kwinrc` with `[Plugins] snowEnabled=true`; and everything runs under
 `dbus-run-session`, which is also what allows a second `plasmashell` for
 `--panel`.
+
+### Against a self-built KDE
+
+`--kde` tests the effect against a newer KWin than the system's, built from
+source with [kde-builder](https://kde-builder.kde.org/) into `~/kde/usr`. The
+script then builds in `build-kde/`, installs to `build-kde/prefix`, and runs the
+`kwin_wayland` from that prefix, so the system-KWin build in `build/` and
+`~/.local` stays as it is. The KWin it found is printed at configure time
+(`Building against KWin …`) and again at launch.
+
+CMake looks for KWin only on the first configure of a build directory, so the
+script refuses to reuse a `build-kde/` that found a different KWin. Remove it
+and rerun.
 
 ### Watching Snowlines
 
