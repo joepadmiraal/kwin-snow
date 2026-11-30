@@ -212,14 +212,19 @@ QWidget *ConfigModule::buildBasicTab(QWidget *parent)
     // Only the crystal has a face to turn away; a blob is round from every
     // side. So the box is only offered while crystals are what is drawn, and
     // is kept in step with the combo box as it changes -- including when the
-    // dialog manager sets it from kwinrc, which emits the same signal.
+    // dialog manager sets it from kwinrc, which emits the same signal. A key
+    // locked down by kiosk stays disabled whatever the flake style: enabling
+    // it here would undo the dialog manager, and the change would never save.
     auto *tumble = new QCheckBox(i18n("Crystals tumble in 3D"), page);
     tumble->setObjectName(boundName(QStringLiteral("tumbleFlakes")));
     tumble->setToolTip(i18n("Turning crystals tip and roll as they fall rather than only spinning "
                             "flat, catching the light edge-on now and then. Only the turning "
                             "crystal flakes are affected."));
     const auto offerTumble = [flakeStyle, tumble] {
-        tumble->setEnabled(flakeStyle->currentData(Qt::UserRole).toString() == QStringLiteral("crystal"));
+        const KConfigSkeletonItem *item = SnowConfig::self()->findItem(QStringLiteral("tumbleFlakes"));
+        const bool locked = item && item->isImmutable();
+        tumble->setEnabled(!locked
+                           && flakeStyle->currentData(Qt::UserRole).toString() == QStringLiteral("crystal"));
     };
     connect(flakeStyle, &QComboBox::currentIndexChanged, tumble, offerTumble);
     offerTumble();
