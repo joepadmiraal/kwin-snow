@@ -86,6 +86,13 @@ void Snowline::setDepth(int column, qreal depth)
     forgetMaximumDepth();
 }
 
+void Snowline::clear()
+{
+    m_depths.fill(0.0);
+    m_maximumDepth = 0.0;
+    m_maximumKnown = true;
+}
+
 void Snowline::forgetMaximumDepth()
 {
     m_maximumKnown = false;

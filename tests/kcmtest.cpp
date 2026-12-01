@@ -27,8 +27,10 @@
 #include <KPluginFactory>
 #include <KPluginMetaData>
 
+#include <QCheckBox>
 #include <QComboBox>
 #include <QFile>
+#include <QMetaProperty>
 #include <QStandardPaths>
 #include <QTest>
 #include <QWidget>
@@ -101,6 +103,8 @@ private Q_SLOTS:
     void choicesAreTheSchemasInOrder_data();
     void numericRangesComeFromTheSchema();
     void numericRangesComeFromTheSchema_data();
+    void seasonDatesAreStoredWithoutAYear();
+    void seasonDatesFollowTheSeasonalSwitch();
 
 private:
     Schema m_schema;
@@ -194,6 +198,59 @@ void KcmTest::numericRangesComeFromTheSchema()
     // and stays true if one of them is swapped for another.
     QCOMPARE(widget->property("minimum").toString(), m_schema.minimum.value(key));
     QCOMPARE(widget->property("maximum").toString(), m_schema.maximum.value(key));
+}
+
+void KcmTest::seasonDatesAreStoredWithoutAYear()
+{
+    // A plain date picker would be bound through its QDate and written to
+    // kwinrc as a whole date, year and all; the schema says MM-DD. What
+    // KConfigDialogManager reads and writes is the widget's USER property, so
+    // that is what is checked -- against the schema's defaults, after a load
+    // from an empty kwinrc.
+    m_module->load();
+
+    for (const auto &[key, expected] : {std::pair{QStringLiteral("seasonStart"), QStringLiteral("11-15")},
+                                        std::pair{QStringLiteral("seasonEnd"), QStringLiteral("01-15")}}) {
+        QWidget *widget = m_module->widget()->findChild<QWidget *>(QStringLiteral("kcfg_") + key);
+        QVERIFY2(widget, qPrintable(key));
+
+        const QMetaProperty user = widget->metaObject()->userProperty();
+        QVERIFY(user.isValid());
+        QCOMPARE(user.metaType(), QMetaType::fromType<QString>());
+        QCOMPARE(user.read(widget).toString(), expected);
+
+        // Feb 29 has to be pickable whatever year it is.
+        QVERIFY(user.write(widget, QStringLiteral("02-29")));
+        QCOMPARE(user.read(widget).toString(), QStringLiteral("02-29"));
+        // Something that is not a day leaves it where it was.
+        user.write(widget, QStringLiteral("02-30"));
+        QCOMPARE(user.read(widget).toString(), QStringLiteral("02-29"));
+    }
+
+    m_module->load();
+}
+
+void KcmTest::seasonDatesFollowTheSeasonalSwitch()
+{
+    m_module->load();
+
+    auto *seasonal = m_module->widget()->findChild<QCheckBox *>(QStringLiteral("kcfg_seasonal"));
+    QWidget *start = m_module->widget()->findChild<QWidget *>(QStringLiteral("kcfg_seasonStart"));
+    QWidget *end = m_module->widget()->findChild<QWidget *>(QStringLiteral("kcfg_seasonEnd"));
+    QVERIFY(seasonal && start && end);
+
+    // Off by default, and the dates greyed out with it.
+    QVERIFY(!seasonal->isChecked());
+    QVERIFY(!start->isEnabled());
+    QVERIFY(!end->isEnabled());
+
+    seasonal->setChecked(true);
+    QVERIFY(start->isEnabled());
+    QVERIFY(end->isEnabled());
+
+    seasonal->setChecked(false);
+    QVERIFY(!start->isEnabled());
+    QVERIFY(!end->isEnabled());
 }
 
 QTEST_MAIN(KcmTest)

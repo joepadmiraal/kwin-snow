@@ -359,6 +359,13 @@ void Snowfall::shed(const QList<ShedSnow> &snow)
     }
 }
 
+void Snowfall::clear()
+{
+    m_flakes.clear();
+    m_flakes.squeeze();
+    m_spawnCredit = 0;
+}
+
 void Snowfall::fill()
 {
     const int target = targetFlakeCount();

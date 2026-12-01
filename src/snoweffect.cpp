@@ -47,12 +47,13 @@ SnowEffect::SnowEffect()
 
     m_frameClock = std::make_unique<FrameClock>(m_settings.frameRateCap);
 
-    m_suspension = std::make_unique<Suspension>();
-    connect(m_suspension.get(), &Suspension::changed, this, &SnowEffect::updateFrameClock);
+    m_suspension = std::make_unique<Suspension>(m_settings.season());
+    connect(m_suspension.get(), &Suspension::changed, this, &SnowEffect::suspensionChanged);
 
     // Starts the snow if there is any reason to: switching the effect on into a
-    // locked session or over a fullscreen window costs nothing at all.
-    updateFrameClock();
+    // locked session, over a fullscreen window or in July costs nothing at all.
+    // Out of season it also empties the sky the Snowfalls just filled.
+    suspensionChanged();
 }
 
 SnowEffect::~SnowEffect()
@@ -69,6 +70,10 @@ void SnowEffect::reconfigure(ReconfigureFlags)
     // header for the three changes that have to melt rather than snap, and for
     // where each of them lives.
     m_snowfalls->setSettings(m_settings);
+
+    // A season switched on, off or moved applies now rather than at the next
+    // boundary; whatever it changes arrives through suspensionChanged().
+    m_suspension->setSeason(m_settings.season());
 
     // The frame rate cap is the one knob that is not read once a frame, so it
     // is the one that has to be pushed.
@@ -506,9 +511,22 @@ void SnowEffect::updateFrameClock()
 
     // A running clock asks for the frame the animation starts again from. The
     // Snowlines are exactly as they were left -- nothing here resets them, and
-    // nothing stepped them while the snow was stopped -- and the step that
+    // nothing stepped them while the snow was stopped; only the season's two
+    // edges clear them, in suspensionChanged() -- and the step that
     // frame takes is the clamped one the registry hands out after a gap.
     m_frameClock->setRunning(m_suspension->isAnimated());
+}
+
+void SnowEffect::suspensionChanged()
+{
+    const bool outOfSeason = m_suspension->reason() == SuspensionReason::OutOfSeason;
+    if (outOfSeason != m_outOfSeason) {
+        m_outOfSeason = outOfSeason;
+        m_catchers->clearSnow();
+        m_snowfalls->clear();
+    }
+
+    updateFrameClock();
 }
 
 bool SnowEffect::isActive() const

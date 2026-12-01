@@ -92,6 +92,17 @@ public:
     void melt(qreal delta, qreal rate);
 
     /**
+     * Take every Column down to bare at once.
+     *
+     * Not something a setting ever does -- those melt (spec: Behaviour,
+     * "Settings changed"). Only the end of the season does, when nobody is
+     * watching: snow kept from then would be standing on the first frame of
+     * the next one. The Columns themselves are kept, because their count is
+     * the Catcher's width and the Catcher is still being tracked.
+     */
+    void clear();
+
+    /**
      * The deepest Column, or 0 when there is no snow.
      *
      * Kept rather than counted: this is the question the paint path asks of

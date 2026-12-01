@@ -122,6 +122,16 @@ public:
     void shed(const QList<ShedSnow> &snow);
 
     /**
+     * Take every Flake out of the air.
+     *
+     * Only ever while nobody can see it: the season ending or beginning, with
+     * the effect out of the frame. What follows is an empty sky that spawn()
+     * refills from above at its usual rate, so the first frame of the season is
+     * snow starting to fall rather than a blizzard that was already there.
+     */
+    void clear();
+
+    /**
      * The wind at @a elapsed seconds, from -1 (hard left) to 1 (hard right).
      *
      * Three sine waves at unrelated periods, which over a minute reads as gusts

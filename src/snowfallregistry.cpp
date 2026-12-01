@@ -115,6 +115,13 @@ void SnowfallRegistry::setSettings(const Settings &settings)
     }
 }
 
+void SnowfallRegistry::clear()
+{
+    for (auto &[output, entry] : m_outputs) {
+        entry.snowfall->clear();
+    }
+}
+
 qreal SnowfallRegistry::elapsedAt(std::chrono::milliseconds presentTime)
 {
     if (!m_origin) {

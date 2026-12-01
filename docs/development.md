@@ -81,6 +81,12 @@ one:
   than being cleared, a lowered `maxDepth` being melted down to rather than cut
   to, and a changed `density` spawning or ceasing to spawn rather than adding or
   removing Flakes mid-air;
+- and which days it snows on — a season that wraps over New Year and one that
+  does not, the same day twice meaning all year, Feb 29 as a boundary and as
+  the day being asked about, both boundary days being in season, and the next
+  boundary always being the first day the answer changes;
+- and that clearing a Snowline takes it to bare at once and keeps its Columns,
+  and that a cleared sky refills from above the output rather than appearing;
 - and that `src/snowconfig.kcfg` and `Snow::Settings` carry the same defaults,
   which is the one thing here that two files have to agree on and no tool
   checks;
@@ -336,10 +342,19 @@ kwin.effect.snow: Snow falling
 kwin.effect.snow: Snow suspended: a fullscreen window is active
 kwin.effect.snow: Snow frozen: the session is idle
 kwin.effect.snow: Snow suspended: the session is locked
+kwin.effect.snow: Snow suspended: out of season
 ```
 
-All three are reachable from outside the nested session (see the environment
+All four are reachable from outside the nested session (see the environment
 recipe above):
+
+- **Out of season** — `seasonal` on, with a season that leaves today out, then
+  `reconfigureEffect snow` (see *Changing settings*). The effect also logs the
+  season and when it next turns:
+  `Snow season 03-01 to 04-01 -- out of season until 2027-03-01T00:00:00`.
+  Setting the season back to include today starts the snow without a restart.
+  Entering the season, and leaving it, clears every Snowline and Flake, so the
+  snow starts again from an empty sky.
 
 - **Fullscreen** — a KWin script, since no shortcut is bound in a nested
   session: `workspace.activeWindow.fullScreen = true`, loaded and started over
@@ -357,8 +372,16 @@ recipe above):
   you leave it alone; to watch it sooner, shorten `s_idleTimeout` in
   `src/suspension.cpp` for the run.
 
-The two that are "suspended entirely" take the effect out of the frame, so
-nothing of it is drawn and nothing of it runs. Idle instead leaves the last
+The three that are "suspended entirely" take the effect out of the frame, so
+nothing of it is drawn and nothing of it runs.
+
+The season turns on a timer on the wall clock (`SeasonClock`, a timerfd on
+`CLOCK_REALTIME`), not on a `QTimer`, which counts monotonic time and would
+sleep through a boundary along with the laptop. A step of the wall clock — a
+date set by hand, NTP, a resume — wakes the timer and the date is checked
+again, logged as `Snow season: the wall clock moved, checking the date again`.
+That cannot be seen nested without moving the host's clock, which is a real
+session's to do: `sudo date -s` across a boundary, or suspending across one. Idle instead leaves the last
 frame standing: the snow is still on screen and pixel-identical from one
 screenshot to the next.
 

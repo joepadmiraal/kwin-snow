@@ -135,6 +135,7 @@ private Q_SLOTS:
     void flakesPassingTheBottomRespawnAboveTheTop();
     void aResizedOutputRetargetsAndRecaptures();
     void theSameSeedGivesTheSameSnow();
+    void aClearedSkyStartsFallingFromAbove();
 
     void flakesLandOnACatcher();
     void landingDoesNotUseUpTheSnowfall();
@@ -537,6 +538,31 @@ void SnowfallTest::theSameSeedGivesTheSameSnow()
     QCOMPARE(one.flakes().first().x, alsoOne.flakes().first().x);
     QCOMPARE(one.flakes().first().y, alsoOne.flakes().first().y);
     QVERIFY(one.flakes().first().x != two.flakes().first().x);
+}
+
+void SnowfallTest::aClearedSkyStartsFallingFromAbove()
+{
+    // What the start of the season looks like: the sky was emptied when it
+    // ended (and again as it begins), and the first frames are snow starting
+    // to fall rather than a full blizzard appearing on the screen at once.
+    Snowfall snowfall(s_output, settings(), s_seed, s_tumbleSeed);
+    const int target = snowfall.targetFlakeCount();
+    QVERIFY(!snowfall.flakes().isEmpty());
+
+    snowfall.clear();
+    QVERIFY(snowfall.flakes().isEmpty());
+
+    // A frame later some have arrived, every one of them above the top edge.
+    run(snowfall, 1.0 / 30.0);
+    QVERIFY(!snowfall.flakes().isEmpty());
+    QVERIFY(snowfall.flakes().size() < target / 10);
+    for (const Flake &flake : snowfall.flakes()) {
+        QVERIFY(flake.y < s_output.top());
+    }
+
+    // And in a few seconds the sky is back to its density.
+    run(snowfall, 5, 1.0 / 30.0);
+    QCOMPARE(snowfall.flakes().size(), target);
 }
 
 void SnowfallTest::flakesLandOnACatcher()
