@@ -6,6 +6,7 @@
 #include "flakepainter.h"
 
 #include "flakesprite.h"
+#include "scissor.h"
 #include "snowlogging.h"
 
 #include <QMatrix4x4>
@@ -301,6 +302,10 @@ void FlakePainter::paint(const KWin::RenderTarget &renderTarget, const KWin::Ren
     vbo->setVertices(m_vertices);
     vbo->bindArrays();
 
+    // In the render target's own coordinates, which is where the scissor is
+    // set; `deviceRegion` itself stays as it is for the cut above.
+    const KWinRegion scissor = scissorRegion(renderTarget, deviceRegion);
+
     for (int plane = 0; plane < planes; ++plane) {
         if (planeCount[plane] == 0) {
             continue;
@@ -315,7 +320,7 @@ void FlakePainter::paint(const KWin::RenderTarget &renderTarget, const KWin::Ren
         // A scissor rect and a draw per rect of the region, which is what the
         // `true` asks for. One rect on a frame the effect asked for itself,
         // because that one repaints the whole output.
-        vbo->draw(deviceRegion, GL_TRIANGLES, planeFirst[plane],
+        vbo->draw(scissor, GL_TRIANGLES, planeFirst[plane],
                   planeCount[plane] * s_verticesPerFlake, true);
     }
 

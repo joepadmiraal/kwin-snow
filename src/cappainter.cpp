@@ -7,6 +7,7 @@
 
 #include "cap.h"
 #include "catcher.h"
+#include "scissor.h"
 #include "snowlogging.h"
 
 #include <QMatrix4x4>
@@ -207,7 +208,7 @@ void CapPainter::paint(const KWin::RenderTarget &renderTarget, const KWin::Rende
     KWin::GLVertexBuffer *vbo = KWin::GLVertexBuffer::streamingBuffer();
     vbo->reset();
     vbo->setVertices(m_vertices);
-    vbo->render(deviceRegion, GL_TRIANGLES, true);
+    vbo->render(scissorRegion(renderTarget, deviceRegion), GL_TRIANGLES, true);
 
     texture->unbind();
     glDisable(GL_SCISSOR_TEST);
