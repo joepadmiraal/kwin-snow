@@ -29,7 +29,7 @@ The first supported package targets are x86_64 builds of:
 | --- | --- | --- |
 | Ubuntu/Kubuntu 26.04 LTS | Plasma 6.6, KWin 6.6.x | `.deb` from the [release page](../../releases) |
 | Debian 13 (trixie) | Plasma 6.3, KWin 6.3.x | `.deb` from the [release page](../../releases) |
-| Fedora KDE 44 | Plasma 6.7, KWin 6.7.x | `.rpm` from the [release page](../../releases) |
+| Fedora KDE 45 | Plasma 6.8, KWin 6.8.x | `.rpm` from the [release page](../../releases) |
 | Arch Linux | Rolling Plasma/KWin, currently 6.7.x | Arch package from the [release page](../../releases) |
 
 ## Installation

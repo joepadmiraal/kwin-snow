@@ -70,9 +70,9 @@ jobs:
           if-no-files-found: error
 
   rpm:
-    name: Fedora KDE 44 x86_64
+    name: Fedora KDE 45 x86_64
     runs-on: ubuntu-latest
-    container: fedora:44
+    container: fedora:45
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -103,12 +103,12 @@ jobs:
           rpm -qip "$rpm_file"
           rpm -qlp "$rpm_file" | grep -Fx '/usr/lib64/qt6/plugins/kwin/effects/plugins/snow.so'
           rpm -qlp "$rpm_file" | grep -Fx '/usr/lib64/qt6/plugins/kwin/effects/configs/kwin_snow_config.so'
-          install -D "$rpm_file" "dist/kwin-effect-snow-${GITHUB_REF_NAME#v}-fedora-44-x86_64.rpm"
+          install -D "$rpm_file" "dist/kwin-effect-snow-${GITHUB_REF_NAME#v}-fedora-45-x86_64.rpm"
 
       - name: Upload RPM package
         uses: actions/upload-artifact@v4
         with:
-          name: fedora-44-x86_64
+          name: fedora-45-x86_64
           path: dist/*.rpm
           if-no-files-found: error
 
