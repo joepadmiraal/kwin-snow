@@ -70,8 +70,15 @@ void applySchemaRange(Widget *widget, const QString &key)
  * picture -- so the captions carry the meaning and no spin box is offered
  * beside it. The slider is what carries the value: it is the widget that is
  * named after the key, and the returned row is only its container.
+ *
+ * A knob whose number does mean something -- a percentage -- passes a
+ * @a valueFormat, a message with %1 in it, and the value is shown between the
+ * two captions. Untranslated (ki18n, not i18n): translating it here, with
+ * nothing yet to put in the %1, is what KI18n answers with a placeholder
+ * complaining of the missing argument. @a step is how far one tick moves it.
  */
-QWidget *namedEndsSlider(QWidget *parent, const QString &key, const QString &low, const QString &high)
+QWidget *namedEndsSlider(QWidget *parent, const QString &key, const QString &low, const QString &high,
+                         int step = 1, const KLocalizedString &valueFormat = KLocalizedString())
 {
     auto *row = new QWidget(parent);
     // The only field on either page that wants the width; see the growth policy
@@ -84,10 +91,10 @@ QWidget *namedEndsSlider(QWidget *parent, const QString &key, const QString &low
     auto *slider = new QSlider(Qt::Horizontal, row);
     slider->setObjectName(boundName(key));
     applySchemaRange(slider, key);
-    slider->setSingleStep(1);
-    slider->setPageStep(1);
+    slider->setSingleStep(step);
+    slider->setPageStep(step);
     slider->setTickPosition(QSlider::TicksBelow);
-    slider->setTickInterval(1);
+    slider->setTickInterval(step);
     rows->addWidget(slider);
 
     const QFont caption = QFontDatabase::systemFont(QFontDatabase::SmallestReadableFont);
@@ -98,6 +105,17 @@ QWidget *namedEndsSlider(QWidget *parent, const QString &key, const QString &low
     highLabel->setFont(caption);
     ends->addWidget(lowLabel);
     ends->addStretch();
+    if (!valueFormat.isEmpty()) {
+        auto *valueLabel = new QLabel(row);
+        valueLabel->setFont(caption);
+        const auto showValue = [valueLabel, valueFormat](int value) {
+            valueLabel->setText(valueFormat.subs(value).toString());
+        };
+        showValue(slider->value());
+        QObject::connect(slider, &QSlider::valueChanged, valueLabel, showValue);
+        ends->addWidget(valueLabel);
+        ends->addStretch();
+    }
     ends->addWidget(highLabel);
     rows->addLayout(ends);
 
@@ -281,11 +299,31 @@ QWidget *ConfigModule::buildAdvancedTab(QWidget *parent)
 
     auto *shakeOff = new QCheckBox(i18n("Falls off quickly moved windows"), page);
     shakeOff->setObjectName(boundName(QStringLiteral("shakeOffSnow")));
-    shakeOff->setToolTip(i18n("Fling a window sideways and the snow on its trailing corner falls "
-                              "off: the right corner when it moves left, the left corner when it "
+    shakeOff->setToolTip(i18n("Fling a window sideways and the snow on its trailing edge falls "
+                              "off: the right edge when it moves left, the left edge when it "
                               "moves right. Switch this off and windows keep their snow however fast "
                               "they are moved."));
     form->addRow(i18n("Moving windows:"), shakeOff);
+
+    // How far in from the edge a fling reaches, as a share of the window so it
+    // means the same on any size of window. Greyed out with shedding off, the
+    // way the tumble box follows the flake style, and for the same reason left
+    // alone when kiosk has locked the key.
+    auto *shedReach = namedEndsSlider(page, QStringLiteral("shedReach"), i18n("Only the edges"),
+                                      i18n("Whole width"), 10,
+                                      ki18nc("Share of a window's width; %1 is a number", "%1%"));
+    shedReach->setToolTip(i18n("How far in from the trailing edge one quick fling knocks the snow "
+                               "off, as a share of the window's width. Low, the snow comes off the "
+                               "corners bit by bit; high, most of it goes at once."));
+    auto *shedReachSlider = shedReach->findChild<QSlider *>(boundName(QStringLiteral("shedReach")));
+    const auto offerShedReach = [shakeOff, shedReachSlider](bool on) {
+        const KConfigSkeletonItem *item = SnowConfig::self()->findItem(QStringLiteral("shedReach"));
+        const bool locked = item && item->isImmutable();
+        shedReachSlider->setEnabled(!locked && on);
+    };
+    offerShedReach(shakeOff->isChecked());
+    connect(shakeOff, &QCheckBox::toggled, page, offerShedReach);
+    form->addRow(i18n("Falls off:"), shedReach);
 
     auto *maxDepth = new QSpinBox(page);
     maxDepth->setObjectName(boundName(QStringLiteral("maxDepth")));

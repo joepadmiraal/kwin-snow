@@ -113,6 +113,18 @@ struct Settings
     bool shakeOffSnow = true;
 
     /**
+     * How far in from the trailing edge a fling wears the snow, as a
+     * percentage of the window's width: what a third of a second of a brisk
+     * fling takes off (Catcher::shed). Low, the snow comes off the corners a
+     * little at a time and the rest stays put a while longer; high, much of
+     * the Cap goes at once. A share rather than a width, so it means the same
+     * on a narrow window as on a wide one -- down to a floor of 100 px, which
+     * keeps a small window as easy to clear as it was before there was a
+     * setting. Nothing with `shakeOffSnow` off.
+     */
+    int shedReach = 50;
+
+    /**
      * How deep a Column may get, in logical pixels. Snow that would go over the
      * cap is discarded, not shed onto whatever is below (spec: Model).
      *

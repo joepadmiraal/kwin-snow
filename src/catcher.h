@@ -32,6 +32,8 @@ enum class CatcherClass {
     Ground,
 };
 
+class Catcher;
+
 /**
  * One Column of snow a moving window has left behind: it slid off the trailing
  * edge and is falling now (Catcher::shed).
@@ -48,6 +50,11 @@ struct ShedSnow {
     qreal depth = 0;
     /** The sideways speed the snow leaves with, in logical px/s. */
     qreal drift = 0;
+    /**
+     * The Catcher it came off, which its Flakes do not land on again
+     * (Flake::shedFrom). Only ever compared, never followed.
+     */
+    const Catcher *from = nullptr;
 };
 
 /** The class name as it appears in logs and, later, in configuration keys. */
@@ -213,7 +220,8 @@ public:
      * snow with it; moved faster than s_shedSpeed, the snow at the trailing
      * edge -- the right edge of a window moving left, and the other way round
      * -- wears off, the faster the more, working inward past Columns already
-     * bare. The rest of the Cap stays where it is. What fell is returned, for
+     * bare. How far in a fling reaches is a share of the window's width
+     * (Settings::shedReach), so a wide window loses a wider slab. The rest of the Cap stays where it is. What fell is returned, for
      * the Snowfall of this Catcher's output to turn into Flakes.
      *
      * Windows only: a Panel does not get flung about, and the ground never

@@ -154,6 +154,7 @@ private Q_SLOTS:
     void aGroundAcrossTheTopWouldTakeTheWholeSnowfall();
 
     void shedSnowIsThrownAndThenFalls();
+    void shedSnowFallsPastTheWindowItCameOff();
 };
 
 void SnowfallTest::populationIsPerUnitArea()
@@ -1166,6 +1167,49 @@ void SnowfallTest::shedSnowIsThrownAndThenFalls()
         QVERIFY(flake.drift > -900 * 1.4 * 0.5);
     }
     QCOMPARE(thrown, added);
+}
+
+void SnowfallTest::shedSnowFallsPastTheWindowItCameOff()
+{
+    // Still, thin air, so what lands is the clumps and what moves them is
+    // their own fall: none of them is thrown clear of the window.
+    Settings config = settings(1, 5, 0);
+    config.meltRate = 0;
+
+    // The window the clumps came off, and a wider one further down.
+    Catcher window(CatcherClass::Window, nullptr, nullptr, QRectF(2300, 500, 200, 100));
+    Catcher below = windowAt(800);
+    const QList<Catcher *> catchers{&window, &below};
+
+    // Shed clumps are the only Flakes with a plunge, until they land.
+    const auto plunging = [](const Snowfall &snowfall) {
+        int count = 0;
+        for (const Flake &flake : snowfall.flakes()) {
+            count += flake.plunge > 0 ? 1 : 0;
+        }
+        return count;
+    };
+
+    // Shed by the window, they fall past it: none of them lands there in the
+    // frames when it is still right under them...
+    Snowfall snowfall(s_output, config, s_seed, s_tumbleSeed);
+    snowfall.shed({ShedSnow{2400, 500, 8, 0, &window}});
+    const int added = plunging(snowfall);
+    QVERIFY(added >= 32);
+    run(snowfall, config, catchers, 0.2);
+    QCOMPARE(plunging(snowfall), added);
+
+    // ...and the window further down catches them as it would any snow.
+    run(snowfall, config, catchers, 1.0, 0.2);
+    QCOMPARE(plunging(snowfall), 0);
+    QVERIFY(meanDepth(below) > 0);
+
+    // Snow from anywhere else still lands on the window: it is only its own
+    // that it does not catch back.
+    Snowfall other(s_output, config, s_seed, s_tumbleSeed);
+    other.shed({ShedSnow{2400, 500, 8, 0, &below}});
+    run(other, config, catchers, 0.2);
+    QVERIFY(plunging(other) < added);
 }
 
 QTEST_GUILESS_MAIN(SnowfallTest)

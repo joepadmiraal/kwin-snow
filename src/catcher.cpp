@@ -10,6 +10,7 @@
 #include <core/output.h>
 #include <effect/effectwindow.h>
 
+#include <algorithm>
 #include <cmath>
 #include <utility>
 
@@ -21,11 +22,20 @@ namespace Snow
 // that starts to lose some.
 static constexpr qreal s_shedSpeed = 250.0;
 
-// How much of the travel past that speed wears into the snow, as a width of
-// full-depth snow off the trailing edge. Enough that a brisk fling drops a
-// visible slab off the corner at once, the way a pile slides off a roof, while
-// it still takes a few good shakes to clear a wide window.
-static constexpr qreal s_wearShare = 0.25;
+// The travel past that speed in which a fling wears `shedReach` of the
+// window's width into its snow, from the trailing edge inward. A share of the
+// width rather than a width, so a window of any size clears in about as many
+// shakes; and the setting is what decides whether that reads as snow coming
+// off the corners a little at a time or the whole Cap going at once. A third of
+// a second of a brisk 3000 px/s fling.
+static constexpr qreal s_reachTravel = 1000.0;
+
+// However small the window, that fling reaches at least this far in, in
+// logical pixels. A share of a narrow window's width is hardly anything -- half
+// of a 100 px window is 50 px -- and a small window, the easiest thing there is
+// to fling about, would hold on to its snow longer than a big one is shaken
+// clear. Under this width times the reach, the floor is what wears.
+static constexpr qreal s_minimumReach = 100.0;
 
 // Past this a move is not a move but a jump -- a window sent to another output,
 // a script placing it -- and a window that was never in between carried its
@@ -141,8 +151,12 @@ QList<ShedSnow> Catcher::shed(qreal delta, const Settings &settings)
 
     // How much snow comes off this frame, in logical pixels of depth summed
     // over Columns: a width of full-depth snow, so a deep Cap wears back as
-    // fast as a shallow one, a Column of it at a time.
-    const qreal wear = (speed - s_shedSpeed) * delta * s_wearShare;
+    // fast as a shallow one, a Column of it at a time -- and a share of the
+    // window's width, so a wide window loses a wider slab (s_reachTravel) --
+    // and never less than a small window needs to come clear (s_minimumReach).
+    const qreal share = std::clamp(settings.shedReach, 1, 100) / 100.0;
+    const qreal reach = std::max(s_minimumReach, share * m_geometry.width());
+    const qreal wear = (speed - s_shedSpeed) * delta / s_reachTravel * reach;
     qreal budget = wear / Snowline::columnWidth * settings.maxDepth;
 
     // From the trailing edge inward -- the right edge of a window moving left,
@@ -169,7 +183,7 @@ QList<ShedSnow> Catcher::shed(qreal delta, const Settings &settings)
         // than the Column held (surfaceAt).
         const qreal drawn = hasRoundedCorners() ? taken * capCornerRamp(column, count) : taken;
         if (drawn > 0) {
-            shed.append(ShedSnow{m_geometry.left() + m_snowline.columnCentre(column), m_geometry.top(), drawn, drift});
+            shed.append(ShedSnow{m_geometry.left() + m_snowline.columnCentre(column), m_geometry.top(), drawn, drift, this});
         }
     }
     return shed;

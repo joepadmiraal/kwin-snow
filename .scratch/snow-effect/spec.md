@@ -117,6 +117,7 @@ plugins, in two tabs.
 | `windStrength` | int 0–10 | 4 |
 | `flakesInFrontOfWindows` | bool | true |
 | `shakeOffSnow` | bool | true |
+| `shedReach` | int 10–100, % of window width | 50 |
 | `maxDepth` | int, logical px | 20 |
 | `meltRate` | real, logical px/s, 0 = permanent | 0.05 |
 | `frameRateCap` | int fps | 30 |
@@ -148,8 +149,15 @@ at once, like a pile sliding off a roof. The rest of the Cap stays exactly where
 it is -- it is not slid along the window. What wears off falls as clumps,
 somewhat larger than Flakes, carrying some of the window's sideways speed and
 dropping faster than the snowfall, gathering speed as they go, and lands on
-whatever is below. Off, a window keeps
+whatever is below -- never back on the window it came off. Off, a window keeps
 its snow at any speed.
+
+`shedReach` is how far in from the trailing edge a fling wears, as a share of
+the window's width: a third of a second of a brisk fling takes that percentage
+off. Low, the snow comes off the edges a little at a time; high, most of the Cap
+goes at once. A share rather than a width, so a window of any size clears in
+about as many shakes -- but never less than 100 px, so a small window still
+comes clear in one good fling.
 
 `seasonal` limits the snow to the days from `seasonStart` to `seasonEnd`, both
 included, in local time; the season turns at the user's midnight. The two dates

@@ -105,6 +105,9 @@ private Q_SLOTS:
     void aWindowFlungRightShedsOffItsLeftEdge();
     void aFlingLeavesTheRestOfTheCapWhereItIs();
     void sheddingWorksInwardPastBareColumns();
+    void aWideWindowWearsInProportionToItsWidth();
+    void theReachDecidesHowMuchOfTheCapAShakeTakes();
+    void shedSnowKnowsWhereItCameFrom();
     void aGentleMoveShedsNothing();
     void aJumpShedsNothing();
     void aResizeIsNotAMove();
@@ -672,6 +675,101 @@ void SnowlineTest::sheddingWorksInwardPastBareColumns()
     QCOMPARE(window.snowline().depth(count - 1), 0.0);
     QCOMPARE(window.snowline().depth(count - 5), 0.0);
     QCOMPARE(window.snowline().depth(0), 6.0);
+}
+
+void SnowlineTest::aWideWindowWearsInProportionToItsWidth()
+{
+    // A window @a width wide with snow 6 px deep standing on all of it.
+    const auto snowed = [](qreal width) {
+        Catcher catcher(CatcherClass::Window, nullptr, nullptr, QRectF(1000, 300, width, 200));
+        for (int column = 0; column < catcher.snowline().columnCount(); ++column) {
+            catcher.snowline().setDepth(column, 6.0);
+        }
+        return catcher;
+    };
+
+    // How much snow one fling of @a window takes off it.
+    const auto worn = [](Catcher &window, const Settings &settings = {}) {
+        const auto total = [&window] {
+            qreal sum = 0;
+            for (int column = 0; column < window.snowline().columnCount(); ++column) {
+                sum += window.snowline().depth(column);
+            }
+            return sum;
+        };
+        const qreal before = total();
+        fling(window, -100, 1.0 / 30, settings);
+        return before - total();
+    };
+
+    // The same fling takes the same share of any window's Cap: four times as
+    // much off a window four times as wide.
+    Catcher window = snowed(400);
+    Catcher wide = snowed(1600);
+    const qreal share = worn(window);
+    QVERIFY(share > 0);
+    QCOMPARE(worn(wide), 4 * share);
+
+    // And shedReach is that share: half the reach, half the snow.
+    Settings shorter;
+    shorter.shedReach = Settings().shedReach / 2;
+    Catcher another = snowed(1600);
+    QCOMPARE(worn(another, shorter), 2 * share);
+
+    // Down to a floor: at the default reach a 200 px window is at it, and a
+    // smaller one loses as much rather than a smaller share -- which at any
+    // reach is a whole 100 px window's Cap in one good fling.
+    Catcher floor = snowed(200);
+    Catcher small = snowed(100);
+    const qreal least = worn(floor);
+    QCOMPARE(least, share / 2);
+    QCOMPARE(worn(small), least);
+
+    Settings lowest;
+    lowest.shedReach = 10;
+    Catcher tiny = snowed(100);
+    for (int frame = 0; frame < 10; ++frame) {
+        fling(tiny, frame % 2 ? 100 : -100, 1.0 / 30, lowest);
+    }
+    QVERIFY(tiny.snowline().isEmpty());
+}
+
+void SnowlineTest::theReachDecidesHowMuchOfTheCapAShakeTakes()
+{
+    // Shaken back and forth for a third of a second, by which time a wide
+    // window at full reach is bare and one at the lowest has kept the middle
+    // of its Cap, the snow having come off only its two edges.
+    const auto shaken = [](int reach) {
+        Catcher window(CatcherClass::Window, nullptr, nullptr, QRectF(1000, 300, 1600, 200));
+        for (int column = 0; column < window.snowline().columnCount(); ++column) {
+            window.snowline().setDepth(column, 6.0);
+        }
+        Settings settings;
+        settings.shedReach = reach;
+        for (int frame = 0; frame < 10; ++frame) {
+            fling(window, frame % 2 ? 100 : -100, 1.0 / 30, settings);
+        }
+        return window;
+    };
+
+    QVERIFY(shaken(100).snowline().isEmpty());
+
+    const Catcher edges = shaken(10);
+    const Snowline &snowline = edges.snowline();
+    const int count = snowline.columnCount();
+    QCOMPARE(snowline.depth(0), 0.0);
+    QCOMPARE(snowline.depth(count - 1), 0.0);
+    QCOMPARE(snowline.depth(count / 2), 6.0);
+}
+
+void SnowlineTest::shedSnowKnowsWhereItCameFrom()
+{
+    Catcher window = snowedWindow();
+    const QList<ShedSnow> shed = fling(window, -100, 1.0 / 30);
+    QVERIFY(!shed.isEmpty());
+    for (const ShedSnow &snow : shed) {
+        QCOMPARE(snow.from, &window);
+    }
 }
 
 void SnowlineTest::aGentleMoveShedsNothing()

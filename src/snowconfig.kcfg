@@ -102,6 +102,14 @@
       <default>true</default>
     </entry>
 
+    <!-- Percent of the window's width a fling wears off its trailing edge.
+         See Snow::Settings::shedReach and Snow::Catcher::shed. -->
+    <entry name="shedReach" type="Int">
+      <default>50</default>
+      <min>10</min>
+      <max>100</max>
+    </entry>
+
     <!-- Logical pixels, never device ones (ADR-0001). -->
     <entry name="maxDepth" type="Int">
       <default>8</default>

@@ -119,6 +119,7 @@ Settings configuredSettings()
     settings.windStrength = SnowConfig::windStrength();
     settings.flakesInFrontOfWindows = SnowConfig::flakesInFrontOfWindows();
     settings.shakeOffSnow = SnowConfig::shakeOffSnow();
+    settings.shedReach = SnowConfig::shedReach();
     settings.maxDepth = SnowConfig::maxDepth();
     settings.meltRate = SnowConfig::meltRate();
     settings.frameRateCap = SnowConfig::frameRateCap();
@@ -151,8 +152,9 @@ QString describeSettings(const Settings &settings)
     parts.append(QStringLiteral("blown flakes %1 windows")
                      .arg(settings.flakesInFrontOfWindows ? QStringLiteral("in front of")
                                                           : QStringLiteral("behind")));
-    parts.append(QStringLiteral("moved windows %1 snow")
-                     .arg(settings.shakeOffSnow ? QStringLiteral("shed") : QStringLiteral("keep")));
+    parts.append(settings.shakeOffSnow
+                     ? QStringLiteral("moved windows shed snow, %1% reach").arg(settings.shedReach)
+                     : QStringLiteral("moved windows keep snow"));
     parts.append(QStringLiteral("%1 caps, max depth %2 px, melt %3 px/s")
                      .arg(capStyleName(settings.capStyle))
                      .arg(settings.maxDepth)

@@ -138,6 +138,7 @@ void SettingsTest::theSchemaIsTheSpecsTwoTables()
         QStringLiteral("windStrength"),
         QStringLiteral("flakesInFrontOfWindows"),
         QStringLiteral("shakeOffSnow"),
+        QStringLiteral("shedReach"),
         QStringLiteral("maxDepth"),
         QStringLiteral("meltRate"),
         QStringLiteral("frameRateCap"),
@@ -179,6 +180,7 @@ void SettingsTest::everyDefaultIsTheStructsDefault()
     QCOMPARE(defaultOf("windStrength").toInt(), settings.windStrength);
     QCOMPARE(defaultOf("flakesInFrontOfWindows"), boolText(settings.flakesInFrontOfWindows));
     QCOMPARE(defaultOf("shakeOffSnow"), boolText(settings.shakeOffSnow));
+    QCOMPARE(defaultOf("shedReach").toInt(), settings.shedReach);
     QCOMPARE(defaultOf("maxDepth").toInt(), settings.maxDepth);
     QCOMPARE(defaultOf("meltRate").toDouble(), settings.meltRate);
     QCOMPARE(defaultOf("frameRateCap").toInt(), settings.frameRateCap);
@@ -224,6 +226,7 @@ void SettingsTest::theRangesAreTheSpecsAndTheClampsTheCodeMakes()
     QCOMPARE(frameInterval(m_schema.entries.value(QStringLiteral("frameRateCap")).maximum.toInt()),
              frameInterval(1000));
     QCOMPARE(range("maxDepth"), QStringLiteral("1..200"));
+    QCOMPARE(range("shedReach"), QStringLiteral("10..100"));
 
     // 0 is permanent accumulation, so it has to be in range (spec:
     // Configuration).

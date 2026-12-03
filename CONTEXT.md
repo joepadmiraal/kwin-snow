@@ -53,5 +53,7 @@ _Avoid_: Band, crust, snow layer
 Snow a window loses by being moved quickly sideways: the Snowline wears away
 from the trailing edge inward, the rest of it staying put, and what wears off
 falls as clumps that carry some of the window's speed and drop faster than
-the snowfall. Switched by `shakeOffSnow`.
+the snowfall, past the window they came off. How far in a fling reaches is a
+share of the window's width (`shedReach`), so any window clears in about as
+many shakes. Switched by `shakeOffSnow`.
 _Avoid_: Spill, shake-off, overflow

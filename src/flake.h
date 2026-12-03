@@ -10,6 +10,8 @@
 namespace Snow
 {
 
+class Catcher;
+
 /**
  * One falling snow particle.
  *
@@ -92,6 +94,20 @@ struct Flake
      * getting faster -- rather than float (Snowfall::shed).
      */
     qreal plunge = 0;
+
+    /**
+     * The Catcher a shed Flake came off, which it falls past rather than lands
+     * on: a clump is born on top of the window that threw it, and with nothing
+     * to stop it, a window moved only briskly -- one that had not yet cleared
+     * its own clumps by the next frame -- caught back what it had just shed,
+     * several Flakes' worth for every pixel of depth (Snowfall::shed). Other
+     * Catchers still catch it.
+     *
+     * Null for every other Flake. Only ever compared with a Catcher, never
+     * followed, so a window that closes while its snow is still falling leaves
+     * nothing to go wrong.
+     */
+    const Catcher *shedFrom = nullptr;
 
     /** Current angle and angular velocity, in radians. Drawn by `crystal`. */
     qreal rotation = 0;

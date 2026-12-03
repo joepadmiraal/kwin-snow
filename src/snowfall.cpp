@@ -275,6 +275,12 @@ bool Snowfall::land(Flake &flake) const
     for (int index = m_catching.size() - 1; index >= 0; --index) {
         Catcher *catcher = m_catching.at(index);
 
+        // The window a clump came off is not there for it, as if it were not
+        // Solid: the clump falls past it, in front, toward whatever is below.
+        if (catcher == flake.shedFrom) {
+            continue;
+        }
+
         const int column = catcher->columnAt(flake.x);
         if (column < 0) {
             continue;
@@ -354,6 +360,9 @@ void Snowfall::shed(const QList<ShedSnow> &snow)
             flake.radius *= s_shedClumpFloor + s_shedClumpRange * random();
             flake.plunge = s_plungeStartFloor + s_plungeStartRange * random();
 
+            // Off the window, not back onto it (Flake::shedFrom).
+            flake.shedFrom = column.from;
+
             m_flakes.append(flake);
         }
     }
@@ -422,6 +431,7 @@ void Snowfall::respawn(Flake &flake, Entry entry)
     // Nor still being thrown: a new Flake answers to the wind alone.
     flake.drift = 0;
     flake.plunge = 0;
+    flake.shedFrom = nullptr;
 
     // The prototype's spread, which is wide enough that no two Flakes read as
     // copies and narrow enough that none of them reads as wrong.

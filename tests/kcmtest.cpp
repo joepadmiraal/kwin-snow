@@ -30,7 +30,9 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QFile>
+#include <QLabel>
 #include <QMetaProperty>
+#include <QSlider>
 #include <QStandardPaths>
 #include <QTest>
 #include <QWidget>
@@ -105,6 +107,8 @@ private Q_SLOTS:
     void numericRangesComeFromTheSchema_data();
     void seasonDatesAreStoredWithoutAYear();
     void seasonDatesFollowTheSeasonalSwitch();
+    void shedReachFollowsTheShakeOffSwitch();
+    void shedReachShowsItsPercentage();
 
 private:
     Schema m_schema;
@@ -251,6 +255,49 @@ void KcmTest::seasonDatesFollowTheSeasonalSwitch()
     seasonal->setChecked(false);
     QVERIFY(!start->isEnabled());
     QVERIFY(!end->isEnabled());
+}
+
+void KcmTest::shedReachFollowsTheShakeOffSwitch()
+{
+    m_module->load();
+
+    auto *shakeOff = m_module->widget()->findChild<QCheckBox *>(QStringLiteral("kcfg_shakeOffSnow"));
+    QWidget *reach = m_module->widget()->findChild<QWidget *>(QStringLiteral("kcfg_shedReach"));
+    QVERIFY(shakeOff && reach);
+
+    // On by default, and the reach with it.
+    QVERIFY(shakeOff->isChecked());
+    QVERIFY(reach->isEnabled());
+
+    shakeOff->setChecked(false);
+    QVERIFY(!reach->isEnabled());
+
+    shakeOff->setChecked(true);
+    QVERIFY(reach->isEnabled());
+}
+
+void KcmTest::shedReachShowsItsPercentage()
+{
+    m_module->load();
+
+    auto *reach = m_module->widget()->findChild<QSlider *>(QStringLiteral("kcfg_shedReach"));
+    QVERIFY(reach);
+
+    // The value, between the two captions -- and not KI18n's placeholder for a
+    // message translated before it had its number.
+    const auto shown = [reach] {
+        const auto labels = reach->parentWidget()->findChildren<QLabel *>();
+        for (const QLabel *label : labels) {
+            if (label->text().endsWith(QLatin1Char('%'))) {
+                return label->text();
+            }
+        }
+        return QString();
+    };
+    QCOMPARE(shown(), QStringLiteral("%1%").arg(reach->value()));
+
+    reach->setValue(70);
+    QCOMPARE(shown(), QStringLiteral("70%"));
 }
 
 QTEST_MAIN(KcmTest)
