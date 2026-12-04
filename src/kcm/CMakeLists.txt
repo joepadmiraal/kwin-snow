@@ -7,6 +7,7 @@ add_library(kwin_snow_config MODULE)
 
 target_sources(kwin_snow_config PRIVATE
     configmodule.cpp
+    densityslider.cpp
     monthdayedit.cpp
     # MM-DD, parsed and written the same way the effect reads it.
     ../season.cpp

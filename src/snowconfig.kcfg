@@ -67,9 +67,12 @@
       <default>contour</default>
     </entry>
 
-    <entry name="density" type="Int">
+    <!-- Real rather than whole so that the light end can go below 1, the old
+         minimum: an integer written by an earlier version reads as the same
+         density it always was. The KCM offers it as notches; see DensitySlider. -->
+    <entry name="density" type="Double">
       <default>5</default>
-      <min>1</min>
+      <min>0.1</min>
       <max>10</max>
     </entry>
 

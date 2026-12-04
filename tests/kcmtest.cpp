@@ -31,6 +31,7 @@
 #include <QComboBox>
 #include <QFile>
 #include <QLabel>
+#include <QLocale>
 #include <QMetaProperty>
 #include <QSlider>
 #include <QStandardPaths>
@@ -109,6 +110,7 @@ private Q_SLOTS:
     void seasonDatesFollowTheSeasonalSwitch();
     void shedReachFollowsTheShakeOffSwitch();
     void shedReachShowsItsPercentage();
+    void densityGoesBelowOne();
 
 private:
     Schema m_schema;
@@ -199,9 +201,14 @@ void KcmTest::numericRangesComeFromTheSchema()
 
     // Whatever the widget is -- a slider, an int spin box, a double one -- the
     // bounds are properties, so this asks for them the same way for all three
-    // and stays true if one of them is swapped for another.
-    QCOMPARE(widget->property("minimum").toString(), m_schema.minimum.value(key));
-    QCOMPARE(widget->property("maximum").toString(), m_schema.maximum.value(key));
+    // and stays true if one of them is swapped for another. The one exception
+    // is a slider whose positions are notches standing for real values: its
+    // minimum and maximum are notch numbers, so its ends are asked for instead.
+    const bool notched = widget->metaObject()->indexOfProperty("lightest") >= 0;
+    QCOMPARE(QString::number(widget->property(notched ? "lightest" : "minimum").toDouble()),
+             m_schema.minimum.value(key));
+    QCOMPARE(QString::number(widget->property(notched ? "heaviest" : "maximum").toDouble()),
+             m_schema.maximum.value(key));
 }
 
 void KcmTest::seasonDatesAreStoredWithoutAYear()
@@ -298,6 +305,45 @@ void KcmTest::shedReachShowsItsPercentage()
 
     reach->setValue(70);
     QCOMPARE(shown(), QStringLiteral("70%"));
+}
+
+void KcmTest::densityGoesBelowOne()
+{
+    // The key is a real number, so what is bound has to be one: a slider bound
+    // by its int value would write 0 for every notch under 1.
+    m_module->load();
+
+    auto *slider = m_module->widget()->findChild<QSlider *>(QStringLiteral("kcfg_density"));
+    QVERIFY(slider);
+    const QMetaProperty user = slider->metaObject()->userProperty();
+    QVERIFY(user.isValid());
+    QCOMPARE(user.metaType(), QMetaType::fromType<double>());
+
+    // The default, after a load from an empty kwinrc.
+    QCOMPARE(user.read(slider).toDouble(), 5.0);
+
+    // All the way to the sparse end is the schema's minimum, not 1.
+    slider->setValue(slider->minimum());
+    QCOMPARE(user.read(slider).toDouble(), 0.1);
+    slider->setValue(slider->maximum());
+    QCOMPARE(user.read(slider).toDouble(), 10.0);
+
+    // A density between notches -- a hand-edited kwinrc -- survives being shown.
+    QVERIFY(user.write(slider, 0.3));
+    QCOMPARE(user.read(slider).toDouble(), 0.3);
+
+    // ...and the notch it rests on can still be picked, though picking it is
+    // no move of the handle.
+    const int resting = slider->value();
+    QCOMPARE(resting, 1);
+    slider->setSliderPosition(resting);
+    slider->triggerAction(QAbstractSlider::SliderMove);
+    QCOMPARE(user.read(slider).toDouble(), 0.25);
+
+    // A screen reader is told the density, not the notch.
+    QVERIFY(slider->accessibleDescription().contains(QLocale().toString(0.25)));
+
+    m_module->load();
 }
 
 QTEST_MAIN(KcmTest)

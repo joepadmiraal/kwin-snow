@@ -158,7 +158,7 @@ void Snowfall::setSettings(const Settings &settings)
 
 int Snowfall::targetFlakeCount() const
 {
-    const int density = std::clamp(m_settings.density, 1, 10);
+    const qreal density = std::clamp(m_settings.density, 0.1, 10.0);
     const qreal megapixels = m_geometry.width() * m_geometry.height() / 1.0e6;
     const qreal wanted = density * s_flakesPerDensityPerMegapixel * megapixels;
     return std::clamp(int(std::lround(wanted)), 0, s_maximumFlakes);

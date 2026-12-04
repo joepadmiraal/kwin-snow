@@ -33,7 +33,7 @@ using namespace Snow;
 // working in output-local coordinates shows up as being off by 1600.
 static const QRectF s_output(1600, 0, 1600, 1000);
 
-static Settings settings(int density = 5, int fallSpeed = 5, int windStrength = 4,
+static Settings settings(qreal density = 5, int fallSpeed = 5, int windStrength = 4,
                          FlakeStyle style = FlakeStyle::Depth)
 {
     Settings result;
@@ -180,6 +180,12 @@ void SnowfallTest::populationScalesWithDensity()
     const int dense = Snowfall(s_output, settings(10), s_seed, s_tumbleSeed).targetFlakeCount();
 
     QCOMPARE(dense, 10 * sparse);
+
+    // And below 1, which used to be the floor: a tenth of the snow, give or
+    // take the rounding to a whole Flake.
+    const int lightest = Snowfall(s_output, settings(0.1), s_seed, s_tumbleSeed).targetFlakeCount();
+    QVERIFY(lightest > 0);
+    QVERIFY(std::abs(10 * lightest - sparse) <= 10);
 
     // A density change moves the target, and the population follows it without
     // a new Snowfall; the two tests below are about how it follows it.

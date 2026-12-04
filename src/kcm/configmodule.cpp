@@ -5,6 +5,7 @@
 
 #include "configmodule.h"
 
+#include "densityslider.h"
 #include "monthdayedit.h"
 #include "snowconfig.h"
 
@@ -64,7 +65,7 @@ void applySchemaRange(Widget *widget, const QString &key)
 }
 
 /**
- * A slider for one of the 1-to-10 knobs, with its two ends named.
+ * @a slider, with its two ends named.
  *
  * The number itself tells nobody anything -- "wind 7" is not a quantity you can
  * picture -- so the captions carry the meaning and no spin box is offered
@@ -72,13 +73,15 @@ void applySchemaRange(Widget *widget, const QString &key)
  * named after the key, and the returned row is only its container.
  *
  * A knob whose number does mean something -- a percentage -- passes a
- * @a valueFormat, a message with %1 in it, and the value is shown between the
- * two captions. Untranslated (ki18n, not i18n): translating it here, with
+ * @a valueFormat, a message with %1 in it, and the slider's value is shown
+ * between the two captions. That is QSlider::value(), so a slider whose value
+ * is not the setting -- DensitySlider, whose value is a notch -- must not pass
+ * one. Untranslated (ki18n, not i18n): translating it here, with
  * nothing yet to put in the %1, is what KI18n answers with a placeholder
- * complaining of the missing argument. @a step is how far one tick moves it.
+ * complaining of the missing argument.
  */
-QWidget *namedEndsSlider(QWidget *parent, const QString &key, const QString &low, const QString &high,
-                         int step = 1, const KLocalizedString &valueFormat = KLocalizedString())
+QWidget *namedEnds(QWidget *parent, QSlider *slider, const QString &low, const QString &high,
+                   const KLocalizedString &valueFormat = KLocalizedString())
 {
     auto *row = new QWidget(parent);
     // The only field on either page that wants the width; see the growth policy
@@ -88,13 +91,6 @@ QWidget *namedEndsSlider(QWidget *parent, const QString &key, const QString &low
     rows->setContentsMargins(0, 0, 0, 0);
     rows->setSpacing(0);
 
-    auto *slider = new QSlider(Qt::Horizontal, row);
-    slider->setObjectName(boundName(key));
-    applySchemaRange(slider, key);
-    slider->setSingleStep(step);
-    slider->setPageStep(step);
-    slider->setTickPosition(QSlider::TicksBelow);
-    slider->setTickInterval(step);
     rows->addWidget(slider);
 
     const QFont caption = QFontDatabase::systemFont(QFontDatabase::SmallestReadableFont);
@@ -120,6 +116,23 @@ QWidget *namedEndsSlider(QWidget *parent, const QString &key, const QString &low
     rows->addLayout(ends);
 
     return row;
+}
+
+/**
+ * namedEnds() around a plain slider bound to @a key, which takes its range
+ * from the schema. @a step is how far one tick moves it.
+ */
+QWidget *namedEndsSlider(QWidget *parent, const QString &key, const QString &low, const QString &high,
+                         int step = 1, const KLocalizedString &valueFormat = KLocalizedString())
+{
+    auto *slider = new QSlider(Qt::Horizontal);
+    slider->setObjectName(boundName(key));
+    applySchemaRange(slider, key);
+    slider->setSingleStep(step);
+    slider->setPageStep(step);
+    slider->setTickPosition(QSlider::TicksBelow);
+    slider->setTickInterval(step);
+    return namedEnds(parent, slider, low, high, valueFormat);
 }
 
 /**
@@ -258,7 +271,11 @@ QWidget *ConfigModule::buildBasicTab(QWidget *parent)
 
     // Not a flake count: snow per unit of screen area, so this holds its
     // meaning between a laptop panel and a 4K display.
-    auto *density = namedEndsSlider(page, QStringLiteral("density"), i18n("Sparse"), i18n("Heavy"));
+    // Its own slider, because the key is a real number and the sparse end
+    // goes below 1; see DensitySlider.
+    auto *densitySlider = new DensitySlider;
+    densitySlider->setObjectName(boundName(QStringLiteral("density")));
+    auto *density = namedEnds(page, densitySlider, i18n("Sparse"), i18n("Heavy"));
     density->setToolTip(i18n("How much snow is in the air. Turning it up or down is approached over "
                              "the few seconds it takes snow to fall, rather than flakes appearing or "
                              "disappearing in mid-air."));

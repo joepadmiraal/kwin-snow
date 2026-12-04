@@ -72,8 +72,11 @@ struct Settings
     bool snowOnPanels = true;
     bool snowOnDesktop = true;
 
-    /** Flakes per unit of screen area, 1 to 10. Not a Flake count: see Snowfall. */
-    int density = 5;
+    /**
+     * Flakes per unit of screen area, 0.1 to 10. Not a Flake count: see
+     * Snowfall. Real rather than whole so that the sparse end can go below 1.
+     */
+    qreal density = 5;
 
     /** 1 to 10, a drifting fall through a brisk one. */
     int fallSpeed = 5;
@@ -150,12 +153,13 @@ struct Settings
      * 0.036 * density logical px/s per Column on the desktop and 0.070 *
      * density on a window, the desktop's being lower because a Flake that
      * falls all the way to it is a Flake that took longer to get there. The
-     * default is under the lowest of those that anybody is likely to run --
-     * density 2 -- so that snow lies at every density but the very lightest,
-     * rather than appearing between one notch of the density slider and the
-     * next. What it still buys at that rate is the other half of the job: snow
-     * that has stopped being fed goes, over the minutes rather than the
-     * seconds that meltRateFor() below is for.
+     * default is set so that snow lies on windows from density 3 up (0.21)
+     * and on the desktop from density 6 up (0.216). Below those it melts
+     * faster than it falls and nothing lies at all, which is intended: the
+     * sparse end of the density slider, every notch under 1 included, is for
+     * snow that only falls. What the rate still buys where snow does lie is
+     * the other half of the job: snow that has stopped being fed goes, over
+     * the minutes rather than the seconds that meltRateFor() below is for.
      */
     qreal meltRate = 0.2;
 

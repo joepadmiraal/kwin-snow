@@ -175,7 +175,7 @@ void SettingsTest::everyDefaultIsTheStructsDefault()
     QCOMPARE(defaultOf("capStyle"), QStringLiteral("contour"));
     QVERIFY(settings.capStyle == CapStyle::Contour);
 
-    QCOMPARE(defaultOf("density").toInt(), settings.density);
+    QCOMPARE(defaultOf("density").toDouble(), settings.density);
     QCOMPARE(defaultOf("fallSpeed").toInt(), settings.fallSpeed);
     QCOMPARE(defaultOf("windStrength").toInt(), settings.windStrength);
     QCOMPARE(defaultOf("flakesInFrontOfWindows"), boolText(settings.flakesInFrontOfWindows));
@@ -214,7 +214,7 @@ void SettingsTest::theRangesAreTheSpecsAndTheClampsTheCodeMakes()
     };
 
     // The three the spec states outright.
-    QCOMPARE(range("density"), QStringLiteral("1..10"));
+    QCOMPARE(range("density"), QStringLiteral("0.1..10"));
     QCOMPARE(range("fallSpeed"), QStringLiteral("1..10"));
     QCOMPARE(range("windStrength"), QStringLiteral("0..10"));
 

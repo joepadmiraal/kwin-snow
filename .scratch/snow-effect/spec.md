@@ -107,7 +107,7 @@ plugins, in two tabs.
 | `flakeStyle` | enum: `blob`, `crystal`, `depth` | `depth` |
 | `tumbleFlakes` | bool | false |
 | `capStyle` | enum: `shaded`, `contour` | `contour` |
-| `density` | int 1–10 | 5 |
+| `density` | real 0.1–10 | 5 |
 
 **Advanced** — how it behaves:
 
