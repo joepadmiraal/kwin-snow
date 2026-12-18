@@ -134,8 +134,14 @@ bool CatcherRegistry::isConcealed(const KWin::EffectWindow *window)
     // which is why Window::isShown() is the conjunction of all of them rather
     // than a reading of isHidden(). A minimised window in particular is hidden
     // by none of them, and used to go on catching Flakes on the line where it
-    // stood.
+    // stood. A window at zero opacity is on screen by every one of those
+    // measures and still shows nothing -- the invisible helper windows some
+    // apps leave mapped -- and used to grow a Cap floating over empty desktop.
+    // Asked here rather than in classify() because opacity changes without the
+    // geometry signal classify() listens to, and a window fading back in keeps
+    // its Snowline.
     return window->isHidden()
+        || window->opacity() <= 0
         || window->isMinimized()
         || window->isHiddenByShowDesktop()
         || !window->isOnCurrentDesktop()

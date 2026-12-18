@@ -139,9 +139,9 @@ private:
     static bool catchesOver(const Catcher *catcher, const KWinOutput *output);
 
     /**
-     * Whether @a window is off screen right now: hidden, minimised, put away by
-     * show desktop, or on a virtual desktop or an activity that is not the
-     * current one. Pushed into its Catcher once a frame by collect().
+     * Whether @a window is off screen right now: hidden, fully transparent,
+     * minimised, put away by show desktop, or on a virtual desktop or an
+     * activity that is not the current one. Pushed into its Catcher once a frame by collect().
      */
     static bool isConcealed(const KWin::EffectWindow *window);
 
