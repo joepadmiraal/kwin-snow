@@ -70,6 +70,17 @@ set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
 set(CPACK_DEBIAN_PACKAGE_DEPENDS "kwin-common (>= 4:${_snow_kwin_floor}), kwin-common (<< 4:${_snow_kwin_ceiling}), kwin-wayland | kwin-x11")
 set(CPACK_RPM_PACKAGE_ARCHITECTURE "x86_64")
 set(CPACK_RPM_PACKAGE_REQUIRES "kwin >= ${_snow_kwin_floor}, kwin < ${_snow_kwin_ceiling}, qt6-qtbase, kf6-kconfig, kf6-kcoreaddons, kf6-kconfigwidgets, kf6-ki18n, kf6-kcmutils")
+# The KWin pin alone does not keep the package on the Fedora it was built for: an
+# older release whose updates repo carries the same KWin satisfies it by
+# upgrading most of Plasma underneath the running session. Requiring the build
+# host's own release makes the package manager refuse instead.
+if(EXISTS "/etc/os-release")
+    file(STRINGS "/etc/os-release" _snow_os_id REGEX "^ID=\"?fedora\"?$")
+    file(STRINGS "/etc/os-release" _snow_os_version REGEX "^VERSION_ID=")
+    if(_snow_os_id AND _snow_os_version MATCHES "([0-9]+)")
+        string(APPEND CPACK_RPM_PACKAGE_REQUIRES ", system-release(${CMAKE_MATCH_1})")
+    endif()
+endif()
 set(CPACK_RPM_PACKAGE_LICENSE "GPL-2.0-or-later")
 
 include(CPack)

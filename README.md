@@ -42,7 +42,20 @@ with `apt` (or open it in Discover):
 sudo apt install ./kwin-effect-snow-*.deb
 ```
 
-On Fedora KDE, install the `.rpm` with `dnf` (or open it in Discover):
+On Fedora KDE, first bring the system fully up to date. This downloads the
+updates and installs them during a reboot, not underneath your running desktop:
+
+```sh
+sudo dnf upgrade --refresh --offline
+sudo dnf offline reboot
+```
+
+Do not skip this. The package needs the KWin version it was built against, so
+on an outdated system installing it also upgrades much of Plasma while you are
+using it, which can take down the desktop halfway through.
+
+Then install the `.rpm` with `dnf` (or open it in Discover). Only use the
+package built for your Fedora release:
 
 ```sh
 sudo dnf install ./kwin-effect-snow-*.rpm
