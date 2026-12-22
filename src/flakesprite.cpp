@@ -9,6 +9,8 @@
 #include <QRadialGradient>
 
 #include <algorithm>
+#include <bit>
+#include <span>
 
 namespace Snow
 {
@@ -57,16 +59,55 @@ static const QColor s_blobBody(244, 248, 251);
 static constexpr qreal s_blobShoulder = 0.45;
 static constexpr qreal s_blobShoulderAlpha = 0.85;
 
-// The crystal, in its own 48x48 image with the origin at the centre: six arms
-// reaching s_crystalArm up, each carrying a pair of branches at the distances
-// in s_crystalBranches, angled up and out by s_crystalBranch in both directions.
+// A crystal, in its own 48x48 image with the origin at the centre: six arms
+// reaching `arm` up, each carrying a pair of branches at the distances in
+// `branches`, angled up and out by `branch` in both directions.
+struct CrystalShape {
+    qreal arm;
+    qreal armWidth;
+    qreal branch;
+    qreal branchWidth;
+    std::span<const qreal> branches;
+};
+
 static constexpr int s_crystalArms = 6;
-static constexpr qreal s_crystalArm = 19.0;
-static constexpr qreal s_crystalArmWidth = 2.6;
-static constexpr qreal s_crystalBranchWidth = 1.8;
-static constexpr qreal s_crystalBranch = 5.5;
-static constexpr qreal s_crystalBranches[] = {13.0, 8.0};
 static constexpr int s_crystalInk = 242; // 0.95 alpha, as the prototype has it
+
+// The prototype's crystal.
+static constexpr qreal s_detailedBranches[] = {13.0, 8.0};
+static constexpr CrystalShape s_detailedCrystal{
+    .arm = 19.0,
+    .armWidth = 2.6,
+    .branch = 5.5,
+    .branchWidth = 1.8,
+    .branches = s_detailedBranches,
+};
+
+// And the one for small sizes, which is not the prototype's: tuned by eye at 9
+// to 17 device pixels, where the branches have to be short and far out for
+// there to be any dark left between the arms. The arm is shorter by what its
+// thicker round cap adds, so both crystals reach 20.3 from the centre.
+static constexpr qreal s_smallBranches[] = {12.5};
+static constexpr CrystalShape s_smallCrystal{
+    .arm = 18.1,
+    .armWidth = 4.4,
+    .branch = 4.5,
+    .branchWidth = 3.2,
+    .branches = s_smallBranches,
+};
+
+// The drawn size, in device pixels, from which a crystal gets its detail. Here
+// the detailed one's arms are 1.3 pixels wide and its branches 0.9; much below
+// it the two pairs of branches run into each other.
+static constexpr qreal s_detailedCrystalSize = 24.0;
+
+// The coarsest mipmap level each crystal is drawn from, in texels across. The
+// small one is drawn at 9 to 24 device pixels and the detailed one from there
+// up, so neither is shrunk by much more than the two texels a pixel that linear
+// filtering can average. One level finer and the smallest Flakes start to
+// flicker and break up as they turn; one coarser and they blur.
+static constexpr int s_smallCrystalCoarsest = 24;
+static constexpr int s_detailedCrystalCoarsest = 48;
 
 qreal flakeOpacity(qreal z, FlakeStyle style)
 {
@@ -96,6 +137,14 @@ FlakeSprite spriteFor(const Flake &flake, FlakeStyle style, bool tumble)
         sprite.tiltY = flake.tiltY;
     }
     return sprite;
+}
+
+SpriteShape shapeFor(qreal deviceSize, FlakeStyle style)
+{
+    if (style != FlakeStyle::Crystal) {
+        return SpriteShape::Blob;
+    }
+    return deviceSize < s_detailedCrystalSize ? SpriteShape::SmallCrystal : SpriteShape::Crystal;
 }
 
 /** A transparent premultiplied image @a extent design units square. */
@@ -131,7 +180,7 @@ QImage blobSpriteImage(int supersample)
     return image;
 }
 
-QImage crystalSpriteImage(int supersample)
+static QImage crystalImage(const CrystalShape &shape, int supersample)
 {
     QImage image = sprite(s_crystalExtent, supersample);
 
@@ -147,22 +196,66 @@ QImage crystalSpriteImage(int supersample)
         painter.save();
         painter.rotate(arm * 360.0 / s_crystalArms);
 
-        pen.setWidthF(s_crystalArmWidth);
+        pen.setWidthF(shape.armWidth);
         painter.setPen(pen);
-        painter.drawLine(QPointF(0, 0), QPointF(0, -s_crystalArm));
+        painter.drawLine(QPointF(0, 0), QPointF(0, -shape.arm));
 
-        pen.setWidthF(s_crystalBranchWidth);
+        pen.setWidthF(shape.branchWidth);
         painter.setPen(pen);
-        for (const qreal along : s_crystalBranches) {
+        for (const qreal along : shape.branches) {
             const QPointF root(0, -along);
-            painter.drawLine(root, root + QPointF(s_crystalBranch, -s_crystalBranch));
-            painter.drawLine(root, root + QPointF(-s_crystalBranch, -s_crystalBranch));
+            painter.drawLine(root, root + QPointF(shape.branch, -shape.branch));
+            painter.drawLine(root, root + QPointF(-shape.branch, -shape.branch));
         }
 
         painter.restore();
     }
 
     return image;
+}
+
+QImage crystalSpriteImage(int supersample)
+{
+    return crystalImage(s_detailedCrystal, supersample);
+}
+
+QImage smallCrystalSpriteImage(int supersample)
+{
+    return crystalImage(s_smallCrystal, supersample);
+}
+
+QImage spriteImage(SpriteShape shape)
+{
+    switch (shape) {
+    case SpriteShape::Crystal:
+        return crystalSpriteImage();
+    case SpriteShape::SmallCrystal:
+        return smallCrystalSpriteImage();
+    case SpriteShape::Blob:
+        break;
+    }
+    return blobSpriteImage();
+}
+
+/** How many times @a side can be halved without going below @a coarsest, plus one. */
+static int levelsDownTo(int side, int coarsest)
+{
+    return std::bit_width(unsigned(std::max(1, side / coarsest)));
+}
+
+int spriteMipLevels(SpriteShape shape)
+{
+    switch (shape) {
+    case SpriteShape::Crystal:
+        return levelsDownTo(s_crystalExtent * s_spriteSupersample, s_detailedCrystalCoarsest);
+    case SpriteShape::SmallCrystal:
+        return levelsDownTo(s_crystalExtent * s_spriteSupersample, s_smallCrystalCoarsest);
+    case SpriteShape::Blob:
+        break;
+    }
+    // All the way down to a single texel: a blob is nothing but falloff, with
+    // no stroke in it for a coarse level to blur.
+    return levelsDownTo(s_blobExtent * s_spriteSupersample, 1);
 }
 
 } // namespace Snow

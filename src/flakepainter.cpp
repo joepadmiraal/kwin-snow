@@ -5,7 +5,6 @@
 
 #include "flakepainter.h"
 
-#include "flakesprite.h"
 #include "scissor.h"
 #include "snowlogging.h"
 
@@ -20,6 +19,7 @@
 #include <core/rendertarget.h>
 #include <core/renderviewport.h>
 #include <effect/effecthandler.h>
+#include <opengl/gltexture.h>
 #include <opengl/glutils.h>
 
 #include <algorithm>
@@ -47,6 +47,12 @@ namespace Snow
 */
 static constexpr int s_depthPlanes = 8;
 
+// `crystal` has one opacity but two shapes, and a shape is a texture, so it is
+// drawn in a batch for each: the small Flakes, then the large ones over them.
+static constexpr int s_crystalBatches = 2;
+
+static constexpr int s_maxBatches = std::max(s_depthPlanes, s_crystalBatches);
+
 // A quad is two triangles, and a triangle is three vertices.
 static constexpr int s_verticesPerFlake = 6;
 
@@ -54,7 +60,10 @@ FlakePainter::FlakePainter() = default;
 
 FlakePainter::~FlakePainter()
 {
-    if (!m_blob.texture && !m_crystal.texture) {
+    const auto isUploaded = [](const Sprite &sprite) {
+        return sprite.texture != nullptr;
+    };
+    if (std::ranges::none_of(m_sprites, isUploaded)) {
         return;
     }
 
@@ -62,31 +71,65 @@ FlakePainter::~FlakePainter()
     // one current. Making it current is what lets these go back rather than be
     // deleted against whatever context happens to be bound.
     KWin::effects->makeOpenGLContextCurrent();
-    m_blob.texture.reset();
-    m_crystal.texture.reset();
+    for (Sprite &sprite : m_sprites) {
+        sprite.texture.reset();
+    }
 }
 
-KWin::GLTexture *FlakePainter::textureFor(FlakeStyle style)
+/**
+ * A texture of @a image with @a levels mipmap levels, or null.
+ *
+ * Not GLTexture::upload(), which allocates the one level the image goes into
+ * and no more: on such a texture generateMipmaps() silently does nothing and a
+ * mipmapping filter falls back to a plain one. The levels have to be asked for
+ * when the storage is allocated.
+ */
+static std::unique_ptr<KWin::GLTexture> uploadMipmapped(const QImage &image, int levels)
 {
-    const bool crystal = style == FlakeStyle::Crystal;
-    Sprite &sprite = crystal ? m_crystal : m_blob;
+    auto texture = KWin::GLTexture::allocate(GL_RGBA8, image.size(), levels);
+    if (!texture) {
+        return nullptr;
+    }
 
-    // `blob` and `depth` are the same sprite: what depth adds is a size and an
-    // opacity per Flake, not a different shape (spec: Configuration).
+    // What upload() would have set: an image's first row is its top one, and a
+    // texture's is its bottom one.
+    texture->setContentTransform(KWin::OutputTransform::FlipY);
+    texture->update(image, KWinRegion(0, 0, image.width(), image.height()));
+
+    // Works on whatever is bound, and update() leaves nothing bound.
+    texture->bind();
+    texture->generateMipmaps();
+    // allocate() only holds the chain to its length on desktop GL. On GLES it
+    // drops the count and generating fills in every level down to one texel.
+    glTexParameteri(texture->target(), GL_TEXTURE_MAX_LEVEL, levels - 1);
+    texture->unbind();
+    return texture;
+}
+
+KWin::GLTexture *FlakePainter::textureFor(SpriteShape shape)
+{
+    Sprite &sprite = m_sprites.at(size_t(shape));
+
     if (!sprite.uploaded) {
         sprite.uploaded = true;
-        sprite.texture = KWin::GLTexture::upload(crystal ? crystalSpriteImage() : blobSpriteImage());
+        sprite.texture = uploadMipmapped(spriteImage(shape), spriteMipLevels(shape));
 
         if (sprite.texture) {
             // Linear, because a sprite is drawn at whatever size the Flake's
             // radius and z make it and lands on the pixel grid nowhere in
-            // particular; nearest would make the snow crawl.
-            sprite.texture->setFilter(GL_LINEAR);
+            // particular; nearest would make the snow crawl. Mipmapped, because
+            // that size is often a small fraction of the image's: a crystal is
+            // 96 texels across and some 9 to 17 pixels on an output at scale 1,
+            // where linear alone reads four texels a pixel, misses the rest,
+            // and leaves scattered bits of arm instead of a crystal. How far
+            // down the mipmaps go is spriteMipLevels()'s to say. KWin
+            // applies the mipmaps to minification only and magnifies linearly.
+            sprite.texture->setFilter(GL_LINEAR_MIPMAP_LINEAR);
             // Clamped, because a quad's edge samples the transparent rim of the
             // image and must not wrap round to the opaque middle.
             sprite.texture->setWrapMode(GL_CLAMP_TO_EDGE);
         } else {
-            qCWarning(KWIN_EFFECT_SNOW) << "Could not upload the Flake sprite; the snow will fall unseen";
+            qCWarning(KWIN_EFFECT_SNOW) << "Could not upload a Flake sprite; the Flakes drawn with it will fall unseen";
         }
     }
 
@@ -157,10 +200,47 @@ static auto logicalBounds(const KWin::RenderViewport &viewport, const KWinRegion
 #endif
 }
 
-/** Which depth plane @a flake is drawn in, of @a planes. */
-static int planeOf(const Flake &flake, int planes)
+/** How many batches a population in @a style is drawn in, at most. */
+static int batchesOf(FlakeStyle style)
 {
-    return std::clamp(int(flake.z * planes), 0, planes - 1);
+    switch (style) {
+    case FlakeStyle::Depth:
+        return s_depthPlanes;
+    case FlakeStyle::Crystal:
+        return s_crystalBatches;
+    case FlakeStyle::Blob:
+        break;
+    }
+    return 1;
+}
+
+/**
+ * Which of those @a flake is drawn in, on an output at @a scale: its depth
+ * plane under `depth`, and under `crystal` the batch of the shape it has at the
+ * size it is drawn.
+ */
+static int batchOf(const Flake &flake, FlakeStyle style, qreal scale)
+{
+    switch (style) {
+    case FlakeStyle::Depth:
+        return std::clamp(int(flake.z * s_depthPlanes), 0, s_depthPlanes - 1);
+    case FlakeStyle::Crystal:
+        return shapeFor(spriteFor(flake, style).size * scale, style) == SpriteShape::SmallCrystal ? 0 : 1;
+    case FlakeStyle::Blob:
+        break;
+    }
+    return 0;
+}
+
+/** The shape every Flake of @a batch is drawn with. */
+static SpriteShape shapeOf(int batch, FlakeStyle style)
+{
+    if (style != FlakeStyle::Crystal) {
+        // `blob` and `depth` are the same sprite: what depth adds is a size and
+        // an opacity per Flake, not a different shape (spec: Configuration).
+        return SpriteShape::Blob;
+    }
+    return batch == 0 ? SpriteShape::SmallCrystal : SpriteShape::Crystal;
 }
 
 void FlakePainter::paint(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport,
@@ -179,11 +259,6 @@ void FlakePainter::paint(const KWin::RenderTarget &renderTarget, const KWin::Ren
         return;
     }
 
-    KWin::GLTexture *texture = textureFor(style);
-    if (!texture) {
-        return;
-    }
-
     // A cheap first cut at the region below, in the flakes' own global logical
     // pixels: the bounding rect of what is being repainted, grown by more than
     // the largest sprite's own half extent (spriteFor's `s_blobSpan` over the
@@ -197,21 +272,11 @@ void FlakePainter::paint(const KWin::RenderTarget &renderTarget, const KWin::Ren
     const auto logicalClip = logicalBounds(viewport, deviceRegion)
                                  .marginsAdded(QMarginsF(s_clipMargin, s_clipMargin, s_clipMargin, s_clipMargin));
 
-    // An image uploaded into a texture arrives upside down, so the corners of
-    // the sprite come from the texture's own matrix rather than from 0 and 1.
-    const QMatrix4x4 textureMatrix = texture->matrix(KWin::NormalizedCoordinates);
-    const std::array<QVector2D, 4> texcoords = {
-        QVector2D(textureMatrix.map(QPointF(0, 0))),
-        QVector2D(textureMatrix.map(QPointF(1, 0))),
-        QVector2D(textureMatrix.map(QPointF(1, 1))),
-        QVector2D(textureMatrix.map(QPointF(0, 1))),
-    };
-
     // The model is in logical pixels and the projection is over device ones, so
     // this is the one place the scale factor of the output is applied -- and
     // the only reason a Flake's radius means the same thing on every display.
     const qreal scale = viewport.scale();
-    const int planes = style == FlakeStyle::Depth ? s_depthPlanes : 1;
+    const int batches = batchesOf(style);
 
     // A Flake outside the region actually being repainted this pass is exactly
     // as invisible as a covered one: nothing under it will show it, whether
@@ -221,27 +286,53 @@ void FlakePainter::paint(const KWin::RenderTarget &renderTarget, const KWin::Ren
         return logicalClip.contains(flake.x, flake.y);
     };
 
-    // The whole population goes into one buffer, a plane at a time, so that the
-    // planes are ranges of a single upload rather than eight of their own. That
+    // The whole population goes into one buffer, a batch at a time, so that the
+    // batches are ranges of a single upload rather than each their own. That
     // takes knowing how long each of them is before anything is written, which
     // is what this first pass over the Flakes is for; the second fills it.
     // A covered Flake is behind a window and is not drawn at all: skipped in
     // both passes, so it costs no vertices rather than invisible ones.
-    std::array<int, s_depthPlanes> planeCount{};
+    std::array<int, s_maxBatches> batchCount{};
     for (const Flake &flake : flakes) {
         if (flake.covered || !visible(flake)) {
             continue;
         }
-        ++planeCount[planeOf(flake, planes)];
+        ++batchCount[batchOf(flake, style, scale)];
     }
 
-    std::array<int, s_depthPlanes> planeFirst{};
-    std::array<int, s_depthPlanes> cursor{};
+    // Only for the batches with Flakes in them, so that a crystal no output is
+    // of a scale to need is never uploaded.
+    std::array<KWin::GLTexture *, s_maxBatches> batchTexture{};
+    KWin::GLTexture *anyTexture = nullptr;
+    for (int batch = 0; batch < batches; ++batch) {
+        if (batchCount[batch] > 0) {
+            batchTexture[batch] = textureFor(shapeOf(batch, style));
+            anyTexture = batchTexture[batch] ? batchTexture[batch] : anyTexture;
+        }
+    }
+    if (!anyTexture) {
+        return;
+    }
+
+    // An image uploaded into a texture arrives upside down, so the corners of
+    // the sprite come from the texture's own matrix rather than from 0 and 1.
+    // Any of the textures will do: the coordinates are normalised and every
+    // sprite is uploaded the same way up.
+    const QMatrix4x4 textureMatrix = anyTexture->matrix(KWin::NormalizedCoordinates);
+    const std::array<QVector2D, 4> texcoords = {
+        QVector2D(textureMatrix.map(QPointF(0, 0))),
+        QVector2D(textureMatrix.map(QPointF(1, 0))),
+        QVector2D(textureMatrix.map(QPointF(1, 1))),
+        QVector2D(textureMatrix.map(QPointF(0, 1))),
+    };
+
+    std::array<int, s_maxBatches> batchFirst{};
+    std::array<int, s_maxBatches> cursor{};
     int total = 0;
-    for (int plane = 0; plane < planes; ++plane) {
-        planeFirst[plane] = total;
-        cursor[plane] = total;
-        total += planeCount[plane] * s_verticesPerFlake;
+    for (int batch = 0; batch < batches; ++batch) {
+        batchFirst[batch] = total;
+        cursor[batch] = total;
+        total += batchCount[batch] * s_verticesPerFlake;
     }
 
     m_vertices.resize(total);
@@ -253,10 +344,10 @@ void FlakePainter::paint(const KWin::RenderTarget &renderTarget, const KWin::Ren
         }
 
         const FlakeSprite sprite = spriteFor(flake, style, tumble);
-        const int plane = planeOf(flake, planes);
-        writeFlake(vertices + cursor[plane], QPointF(flake.x, flake.y) * scale,
+        const int batch = batchOf(flake, style, scale);
+        writeFlake(vertices + cursor[batch], QPointF(flake.x, flake.y) * scale,
                    sprite.size * scale / 2, sprite, texcoords);
-        cursor[plane] += s_verticesPerFlake;
+        cursor[batch] += s_verticesPerFlake;
     }
 
     KWin::ShaderManager *manager = KWin::ShaderManager::instance();
@@ -291,12 +382,12 @@ void FlakePainter::paint(const KWin::RenderTarget &renderTarget, const KWin::Ren
     // effect's own were the occasional small ones; a pointer KWin draws
     // oversized while it is moved quickly asks for them by the hundred.
     glEnable(GL_SCISSOR_TEST);
-    texture->bind();
 
-    // One upload for the whole population, and then a draw over each plane's
-    // range of it. Only the opacity differs between the planes, and the uniform
-    // it sets is the reason they cannot be one draw (see s_depthPlanes); the
-    // vertices have no reason to be uploaded more than once.
+    // One upload for the whole population, and then a draw over each batch's
+    // range of it. What differs between the batches is the opacity or the
+    // texture, neither of which can change within a draw (see s_depthPlanes and
+    // s_crystalBatches); the vertices have no reason to be uploaded more than
+    // once.
     KWin::GLVertexBuffer *vbo = KWin::GLVertexBuffer::streamingBuffer();
     vbo->reset();
     vbo->setVertices(m_vertices);
@@ -306,26 +397,27 @@ void FlakePainter::paint(const KWin::RenderTarget &renderTarget, const KWin::Ren
     // set; `deviceRegion` itself stays as it is for the cut above.
     const KWinRegion scissor = scissorRegion(renderTarget, deviceRegion);
 
-    for (int plane = 0; plane < planes; ++plane) {
-        if (planeCount[plane] == 0) {
+    for (int batch = 0; batch < batches; ++batch) {
+        if (!batchTexture[batch]) {
             continue;
         }
 
-        // The plane is drawn at the opacity of the depth it is centred on. For
-        // every style but `depth` there is one plane and one flat opacity.
-        const qreal opacity = flakeOpacity((plane + 0.5) / planes, style);
+        // A depth plane is drawn at the opacity of the depth it is centred on.
+        // Every other style has one flat opacity, whatever the depth.
+        const qreal opacity = flakeOpacity((batch + 0.5) / batches, style);
         shader->setUniform(KWin::GLShader::Vec4Uniform::ModulationConstant,
                            QVector4D(opacity, opacity, opacity, opacity));
 
         // A scissor rect and a draw per rect of the region, which is what the
         // `true` asks for. One rect on a frame the effect asked for itself,
         // because that one repaints the whole output.
-        vbo->draw(scissor, GL_TRIANGLES, planeFirst[plane],
-                  planeCount[plane] * s_verticesPerFlake, true);
+        batchTexture[batch]->bind();
+        vbo->draw(scissor, GL_TRIANGLES, batchFirst[batch],
+                  batchCount[batch] * s_verticesPerFlake, true);
+        batchTexture[batch]->unbind();
     }
 
     vbo->unbindArrays();
-    texture->unbind();
     glDisable(GL_SCISSOR_TEST);
     glDisable(GL_BLEND);
     manager->popShader();

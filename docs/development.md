@@ -67,7 +67,8 @@ one:
   fills to the cap, over it the Column stays bare;
 - what a Flake is drawn as — a near Flake larger and brighter than a distant
   one, the blob falling off to nothing, the crystal having six arms and turning
-  where the others do not;
+  where the others do not, and losing detail but not size where it is drawn
+  small;
 - and what a Cap is drawn as — the ramp toward a Catcher's corners, the static
   per-Column noise of the `contour` style, and the profile the band is shaded
   with darkening downward from its leading edge.

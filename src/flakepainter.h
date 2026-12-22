@@ -8,10 +8,12 @@
 #include "kwincompat.h"
 
 #include "flake.h"
+#include "flakesprite.h"
 #include "settings.h"
 
 #include <QList>
 
+#include <array>
 #include <memory>
 
 namespace KWin
@@ -39,12 +41,12 @@ namespace Snow
  * postPaintScreen(), which is the same point in the frame -- after every window
  * -- but is the call KWin hands a render target to.
  *
- * Each style's shape is rendered once into a texture and then drawn as a quad
- * per Flake, so a few hundred Flakes cost a few hundred quads rather than a few
+ * Each shape is rendered once into a texture and then drawn as a quad per
+ * Flake, so a few hundred Flakes cost a few hundred quads rather than a few
  * hundred gradients or several thousand strokes. The quads go into a single
- * vertex buffer and are uploaded in one go, and drawn in one call -- or, under
- * the `depth` style, in one call per depth plane over ranges of that same
- * buffer; see paint().
+ * vertex buffer and are uploaded in one go, and drawn in one call per batch
+ * over ranges of that same buffer. `blob` is one batch, `crystal` at most two
+ * -- one for each of its shapes -- and `depth` one per depth plane; see paint().
  *
  * There is nothing here for QPainter compositing, which would need a second
  * renderer for a fallback nothing runs on a machine that can composite at all.
@@ -86,14 +88,14 @@ private:
     };
 
     /**
-     * The texture @a style draws with, uploaded on first use -- which is the
-     * first frame, because that is the first time there is a current GL context
-     * to make a texture in.
+     * The texture of @a shape, uploaded on first use -- which is while drawing
+     * a frame, because that is when there is a current GL context to make a
+     * texture in.
      */
-    KWin::GLTexture *textureFor(FlakeStyle style);
+    KWin::GLTexture *textureFor(SpriteShape shape);
 
-    Sprite m_blob;
-    Sprite m_crystal;
+    /** One per SpriteShape, indexed by it. */
+    std::array<Sprite, 3> m_sprites;
 
     /**
      * The quads of the frame being drawn, kept between frames for the room it

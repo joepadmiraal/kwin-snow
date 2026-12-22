@@ -20,7 +20,8 @@ namespace Snow
  * size of 32 (blob) and 48 (crystal). On an output at scale 2 that is 42 device
  * pixels, which would magnify the blob; rendering the image at twice its design
  * size covers that without anyone having to re-render a texture when a window
- * crosses to a display with a different scale factor.
+ * crosses to a display with a different scale factor. At scale 1 it is several
+ * times too large instead, which is what the painter's mipmaps are for.
  */
 inline constexpr int s_spriteSupersample = 2;
 
@@ -66,6 +67,29 @@ FlakeSprite spriteFor(const Flake &flake, FlakeStyle style, bool tumble = false)
  */
 qreal flakeOpacity(qreal z, FlakeStyle style);
 
+/** The images a Flake can be drawn from. */
+enum class SpriteShape {
+    Blob,
+    Crystal,
+    /** The crystal with fewer, thicker strokes, for when it is drawn small. */
+    SmallCrystal,
+};
+
+/**
+ * Which image a Flake under @a style is drawn from when its sprite is
+ * @a deviceSize device pixels across.
+ *
+ * Device pixels, not logical ones: what decides whether a crystal's branches
+ * can be told apart is how many pixels there are to draw them with, so an
+ * output at scale 2 keeps the detailed crystal for Flakes that an output at
+ * scale 1 has to simplify.
+ *
+ * @a deviceSize is the FlakeSprite's size, which follows from the Flake's
+ * radius and not from its angle or tilt. Neither the radius nor the output
+ * changes during a fall, so a Flake keeps one shape all the way down.
+ */
+SpriteShape shapeFor(qreal deviceSize, FlakeStyle style);
+
 /**
  * The soft radial-falloff Flake of the `blob` and `depth` styles, rendered at
  * @a supersample times its design size.
@@ -84,5 +108,32 @@ QImage blobSpriteImage(int supersample = s_spriteSupersample);
  * geometry: the shape never changes, only its angle does.
  */
 QImage crystalSpriteImage(int supersample = s_spriteSupersample);
+
+/**
+ * The `crystal` Flake for small drawn sizes, rendered at @a supersample times
+ * its design size.
+ *
+ * The same six arms reaching equally far, in an image of the same extent, so
+ * the two are interchangeable at any size -- but with thicker strokes and one
+ * pair of branches an arm. At the ten or so device pixels a crystal gets on an
+ * output at scale 1, the strokes of the detailed one are half a pixel wide:
+ * sampled properly, they come out as a grey smudge.
+ */
+QImage smallCrystalSpriteImage(int supersample = s_spriteSupersample);
+
+/** The image of @a shape, at the resolution the painter uploads it in. */
+QImage spriteImage(SpriteShape shape);
+
+/**
+ * How many mipmap levels the texture of @a shape gets, the full-size one
+ * included.
+ *
+ * Fewer than would fit for the crystals. A mipmapping filter reads the levels
+ * nearest the drawn size, and one no larger than that has to be stretched and
+ * turned onto the pixel grid, which blurs strokes a pixel wide. Without the
+ * coarse levels it reads from a finer one instead: sharp, and still not so fine
+ * that whole strokes fall between the samples.
+ */
+int spriteMipLevels(SpriteShape shape);
 
 } // namespace Snow

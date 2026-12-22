@@ -20,6 +20,7 @@
 
 #include <QTest>
 
+#include <algorithm>
 #include <cmath>
 #include <numbers>
 
@@ -45,6 +46,33 @@ static int alphaAt(const QImage &image, qreal x, qreal y, int extent)
                               std::clamp(py, 0, image.height() - 1)));
 }
 
+/** Everything drawn in @a image, as an average alpha over the whole of it. */
+static qreal inkIn(const QImage &image)
+{
+    qreal sum = 0;
+    for (int y = 0; y < image.height(); ++y) {
+        for (int x = 0; x < image.width(); ++x) {
+            sum += qAlpha(image.pixel(x, y));
+        }
+    }
+    return sum / (image.width() * image.height());
+}
+
+/** How far from its centre anything is drawn in @a image, in design units. */
+static qreal reachOf(const QImage &image, int extent)
+{
+    qreal reach = 0;
+    for (int y = 0; y < image.height(); ++y) {
+        for (int x = 0; x < image.width(); ++x) {
+            if (qAlpha(image.pixel(x, y)) >= 128) {
+                reach = std::max(reach, std::hypot(x + 0.5 - image.width() / 2.0,
+                                                   y + 0.5 - image.height() / 2.0));
+            }
+        }
+    }
+    return reach * extent / image.width();
+}
+
 class FlakeSpriteTest : public QObject
 {
     Q_OBJECT
@@ -60,8 +88,16 @@ private Q_SLOTS:
     void sizeFollowsTheRadius();
     void blobFadesToNothing();
     void blobIsRoundAndCentred();
+    void crystalHasSixArms_data();
     void crystalHasSixArms();
+    void crystalIsEmptyInTheCorners_data();
     void crystalIsEmptyInTheCorners();
+    void smallCrystalIsBolderButNoLarger();
+    void onlyCrystalChangesShapeWithSize();
+    void crystalIsSimplifiedByDeviceSize();
+    void aFallingCrystalKeepsItsShape();
+    void everyShapeHasItsOwnImage();
+    void crystalsStopShortOfTheCoarseMipmaps();
     void supersamplingChangesResolutionNotShape();
     void spritesArePremultipliedAndSquare();
 };
@@ -213,9 +249,22 @@ void FlakeSpriteTest::blobIsRoundAndCentred()
     }
 }
 
+/** Both crystals, for what has to hold of either. */
+static void addCrystalRows()
+{
+    QTest::addColumn<QImage>("crystal");
+    QTest::newRow("detailed") << crystalSpriteImage();
+    QTest::newRow("small") << smallCrystalSpriteImage();
+}
+
+void FlakeSpriteTest::crystalHasSixArms_data()
+{
+    addCrystalRows();
+}
+
 void FlakeSpriteTest::crystalHasSixArms()
 {
-    const QImage crystal = crystalSpriteImage();
+    QFETCH(QImage, crystal);
 
     // Ink along each arm, and the same ink on all six: a crystal that had lost
     // an arm or landed off centre would show up here as one angle out of six.
@@ -231,14 +280,107 @@ void FlakeSpriteTest::crystalHasSixArms()
     QCOMPARE(alphaAt(crystal, 15.0 * std::sin(between), -15.0 * std::cos(between), 48), 0);
 }
 
+void FlakeSpriteTest::crystalIsEmptyInTheCorners_data()
+{
+    addCrystalRows();
+}
+
 void FlakeSpriteTest::crystalIsEmptyInTheCorners()
 {
-    const QImage crystal = crystalSpriteImage();
+    QFETCH(QImage, crystal);
 
     // The quad's corners sample here, and the texture is clamped rather than
     // wrapped, so anything left in a corner would draw as a smudge.
     QCOMPARE(alphaAt(crystal, 23.5, 23.5, 48), 0);
     QCOMPARE(alphaAt(crystal, -23.5, 23.5, 48), 0);
+}
+
+void FlakeSpriteTest::smallCrystalIsBolderButNoLarger()
+{
+    const QImage detailed = crystalSpriteImage();
+    const QImage small = smallCrystalSpriteImage();
+
+    // Same image, same reach: a population that is part one and part the other
+    // must differ in detail and not in how large its Flakes are.
+    QCOMPARE(small.size(), detailed.size());
+    QVERIFY(std::abs(reachOf(small, 48) - reachOf(detailed, 48)) < 0.5);
+
+    // Halfway up the arm and off its axis by more than half the detailed arm's
+    // width: only the thicker one is there.
+    QCOMPARE(alphaAt(detailed, 1.75, -4.0, 48), 0);
+    QVERIFY(alphaAt(small, 1.75, -4.0, 48) > 200);
+
+    // One pair of branches where the detailed one has two: the inner pair, 3
+    // out along a branch rooted at 8, is gone.
+    QVERIFY(alphaAt(detailed, 3.0, -11.0, 48) > 200);
+    QCOMPARE(alphaAt(small, 3.0, -11.0, 48), 0);
+    QVERIFY(alphaAt(small, 3.0, -15.5, 48) > 200);
+
+    // And it is what it is for: shrunk to a few pixels there is more of it.
+    QVERIFY(inkIn(small) > inkIn(detailed));
+}
+
+void FlakeSpriteTest::onlyCrystalChangesShapeWithSize()
+{
+    for (const qreal size : {1.0, 10.0, 24.0, 100.0}) {
+        QCOMPARE(shapeFor(size, FlakeStyle::Blob), SpriteShape::Blob);
+        QCOMPARE(shapeFor(size, FlakeStyle::Depth), SpriteShape::Blob);
+        QVERIFY(shapeFor(size, FlakeStyle::Crystal) != SpriteShape::Blob);
+    }
+}
+
+void FlakeSpriteTest::crystalIsSimplifiedByDeviceSize()
+{
+    const auto shapeAt = [](qreal radius, qreal scale) {
+        return shapeFor(spriteFor(flake(0.5, radius), FlakeStyle::Crystal).size * scale,
+                        FlakeStyle::Crystal);
+    };
+
+    // The radii a Flake spawns with are 2.6 to 5 (snowfall.cpp). At scale 1
+    // there are too few pixels for the detail at either end of that.
+    QCOMPARE(shapeAt(2.6, 1.0), SpriteShape::SmallCrystal);
+    QCOMPARE(shapeAt(5.0, 1.0), SpriteShape::SmallCrystal);
+
+    // At scale 2 the same large Flake has the pixels, and the smallest still
+    // does not.
+    QCOMPARE(shapeAt(2.6, 2.0), SpriteShape::SmallCrystal);
+    QCOMPARE(shapeAt(5.0, 2.0), SpriteShape::Crystal);
+}
+
+void FlakeSpriteTest::aFallingCrystalKeepsItsShape()
+{
+    // The shape follows the size, so the size must not follow anything that
+    // changes during a fall: a crystal turned edge-on is drawn narrower by its
+    // tilt, not by being a smaller sprite.
+    const qreal size = spriteFor(flake(0.5), FlakeStyle::Crystal, true).size;
+    for (qreal angle = 0; angle < 2 * std::numbers::pi; angle += 0.3) {
+        Flake turned = flake(0.5, 4.0, angle);
+        turned.tiltX = angle;
+        turned.tiltY = -angle / 2;
+        QCOMPARE(spriteFor(turned, FlakeStyle::Crystal, true).size, size);
+    }
+}
+
+void FlakeSpriteTest::everyShapeHasItsOwnImage()
+{
+    QCOMPARE(spriteImage(SpriteShape::Blob), blobSpriteImage());
+    QCOMPARE(spriteImage(SpriteShape::Crystal), crystalSpriteImage());
+    QCOMPARE(spriteImage(SpriteShape::SmallCrystal), smallCrystalSpriteImage());
+}
+
+void FlakeSpriteTest::crystalsStopShortOfTheCoarseMipmaps()
+{
+    const auto coarsest = [](SpriteShape shape) {
+        return spriteImage(shape).width() >> (spriteMipLevels(shape) - 1);
+    };
+
+    // Coarser than this and the strokes blur at the sizes each is drawn at;
+    // finer and a small crystal falls apart between the samples.
+    QCOMPARE(coarsest(SpriteShape::SmallCrystal), 24);
+    QCOMPARE(coarsest(SpriteShape::Crystal), 48);
+
+    // The blob has no strokes to blur, and goes all the way down.
+    QCOMPARE(coarsest(SpriteShape::Blob), 1);
 }
 
 void FlakeSpriteTest::supersamplingChangesResolutionNotShape()
@@ -260,7 +402,7 @@ void FlakeSpriteTest::spritesArePremultipliedAndSquare()
 {
     // Premultiplied is what lets the painter blend with GL_ONE and modulate
     // every channel alike; square is what lets it draw one quad per Flake.
-    for (const QImage &image : {blobSpriteImage(), crystalSpriteImage()}) {
+    for (const QImage &image : {blobSpriteImage(), crystalSpriteImage(), smallCrystalSpriteImage()}) {
         QCOMPARE(image.format(), QImage::Format_ARGB32_Premultiplied);
         QCOMPARE(image.width(), image.height());
         QVERIFY(!image.isNull());
