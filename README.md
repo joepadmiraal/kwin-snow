@@ -17,6 +17,7 @@ configure it.
 
 - Snow can land on windows, panels, and the desktop ground.
 - Fling a snowy window sideways and the snow wears off its trailing corner (can be switched off).
+- Snow can fall in front of windows, or only on the desktop behind them.
 - Density, flake style, wind, depth, melting, and frame-rate caps are configurable.
 - Snow is suspended while the session is locked or idle, and while a fullscreen window is active.
 - Optionally, snow only falls between two dates of the year, such as November 15 to January 15.

@@ -253,14 +253,8 @@ void Snowfall::step(qreal delta, qreal elapsed, const QList<Catcher *> &catchers
     }
 }
 
-bool Snowfall::land(Flake &flake) const
+bool Snowfall::land(const Flake &flake) const
 {
-    // Settled again from scratch every step: a Flake is behind a Catcher for
-    // exactly as long as it is inside one, so a window that closes, moves or
-    // stops being Solid hands its Flakes back without anything having to
-    // notice.
-    flake.covered = false;
-
     const bool parallax = m_settings.flakeStyle == FlakeStyle::Depth;
     const qreal mass = parallax
         ? s_flakeMass * (s_farMassFactor + s_massFactorRange * flake.z)
@@ -320,18 +314,6 @@ bool Snowfall::land(Flake &flake) const
         if (flake.previousY <= catcher->geometry().top()) {
             catcher->deposit(column, mass, m_settings);
             return true;
-        }
-
-        // Where it falls is in front of the window, because Flakes paint above
-        // the whole stack (ADR-0003) -- unless the setting says otherwise, in
-        // which case it is held back from the frame for as long as it is inside
-        // the Catcher, which is what it looks like to pass behind one. Its own
-        // fall is untouched either way, and so is everything it does to the
-        // snow: the search goes on down the stack exactly as before, so a
-        // Catcher below can still catch it (settings.h:
-        // flakesInFrontOfWindows).
-        if (!m_settings.flakesInFrontOfWindows && flake.y < catcher->geometry().bottom()) {
-            flake.covered = true;
         }
     }
 
@@ -424,9 +406,6 @@ void Snowfall::respawn(Flake &flake, Entry entry)
     // previousY behind would hand ticket 05 a segment the length of the screen
     // and land the Flake on the first Catcher under it.
     flake.previousY = flake.y;
-
-    // Wherever it was, it was not behind anything up here.
-    flake.covered = false;
 
     // Nor still being thrown: a new Flake answers to the wind alone.
     flake.drift = 0;

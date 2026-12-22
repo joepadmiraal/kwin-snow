@@ -108,12 +108,13 @@ public:
 #endif
 
     /**
-     * Draws the Flakes of the output being painted, over everything else.
+     * Draws the Flakes of the output being painted, over everything else --
+     * or, with `flakesInFrontOfWindows` off, leaves them to paintWindow() to
+     * draw right after the wallpaper (ADR-0003).
      *
-     * One pass, above the whole window stack, with no per-window work and no
-     * z-order setting (ADR-0003). The spec calls this a postPaintScreen pass,
-     * which is the same point in the frame; it is here because this is the call
-     * KWin hands a render target and a viewport to.
+     * Here rather than in postPaintScreen(), which is the same point in the
+     * frame, because this is the call KWin hands a render target and a viewport
+     * to.
      *
      * @a region is in device pixels from KWin 6.6 and in global logical ones
      * before it; paintRegion() turns either into device pixels, which is all
@@ -229,6 +230,10 @@ private:
      */
     KWinRegion capHeadroomRegion(KWinOutput *output) const;
 
+    /** Draw the Flakes of @a output where the frame being painted has got to. */
+    void paintFlakes(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport,
+                     KWinOutput *output);
+
     /**
      * Start, stop or re-pace the clock the animation runs on.
      *
@@ -295,6 +300,8 @@ private:
     bool m_offscreenPass = false;
     /** Whether the ground's Cap still has to go down in this frame. */
     bool m_groundCapPending = false;
+    /** Whether Flakes that stay behind windows still have to go down in this frame. */
+    bool m_flakesBehindPending = false;
     /**
      * How many windows this frame was marked translucent, and whether the
      * ground's Cap was drawn -- for the probe alone.

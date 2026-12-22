@@ -99,7 +99,7 @@ public:
      * Whether the snow should still be drawn where it stands.
      *
      * False for the two reasons that are something else being on screen: the
-     * Flakes are drawn above the whole window stack (ADR-0003), so a fullscreen
+     * Flakes are by default drawn above the whole window stack (ADR-0003), so a fullscreen
      * window or a lock screen would have snow drawn over it. False out of
      * season too, which has nothing to draw and would otherwise leave the last
      * frame standing for ten months -- which looks broken. Idle is

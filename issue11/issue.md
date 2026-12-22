@@ -1,0 +1,1 @@
+It would be nice if there was an option to only have snowfall on desktop and not on open windows

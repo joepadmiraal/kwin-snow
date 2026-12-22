@@ -76,6 +76,13 @@
       <max>10</max>
     </entry>
 
+    <!-- Whether Flakes are drawn over windows, or only on the desktop behind
+         them. Only a drawing choice: neither setting changes where the snow
+         lands. See Snow::Settings::flakesInFrontOfWindows. -->
+    <entry name="flakesInFrontOfWindows" type="Bool">
+      <default>true</default>
+    </entry>
+
     <!-- Advanced: how it behaves. -->
 
     <entry name="fallSpeed" type="Int">
@@ -88,15 +95,6 @@
       <default>4</default>
       <min>0</min>
       <max>10</max>
-    </entry>
-
-    <!-- What a gust blows past the side edge of a Catcher does: fall on in
-         front of the window, or go behind it until it comes out below. It is
-         only whether such a Flake is drawn: neither setting changes where the
-         snow lands, or how much of it there is. See
-         Snow::Settings::flakesInFrontOfWindows. -->
-    <entry name="flakesInFrontOfWindows" type="Bool">
-      <default>true</default>
     </entry>
 
     <!-- Whether a window moved quickly sideways loses snow off its trailing

@@ -21,6 +21,8 @@
 #include <effect/effectwindow.h>
 #include <scene/scene.h>
 
+#include <algorithm>
+
 namespace Snow
 {
 
@@ -160,6 +162,15 @@ bool isDisplayFrame(const PrePaintData &data)
     }
 }
 
+/** Whether @a output has a desktop window, whose paint is where the wallpaper goes down. */
+bool hasDesktopWindow(const KWinOutput *output)
+{
+    const QList<KWin::EffectWindow *> windows = KWin::effects->stackingOrder();
+    return std::any_of(windows.begin(), windows.end(), [output](const KWin::EffectWindow *window) {
+        return window->isDesktop() && window->screen() == output;
+    });
+}
+
 #ifndef SNOW_KWIN_LEGACY_API
 template<typename EffectsHandler>
 void chainPrePaintWindow(EffectsHandler *handler, KWin::RenderView *view, KWin::EffectWindow *window,
@@ -290,6 +301,15 @@ SnowEffect::PaintResult SnowEffect::paintScreen(const KWin::RenderTarget &render
     // which is not told which output it is painting; prePaintScreen kept it.
     m_groundCapPending = true;
 
+    // Flakes that stay behind windows go down in paintWindow too, right after
+    // the wallpaper. With no desktop window there is no such moment, and they
+    // are drawn in front instead: snow in the wrong layer beats an effect that
+    // silently shows nothing (ADR-0003). Asked up front rather than by whether
+    // the moment came, because it also does not come when windows cover the
+    // whole desktop, and then the Flakes are rightly not seen.
+    m_flakesBehindPending = !m_settings.flakesInFrontOfWindows && hasDesktopWindow(screen);
+    const bool flakesInFront = !m_flakesBehindPending;
+
     // What this frame may put on screen, which every draw below clips itself
     // to. Kept rather than passed because the Caps go down inside the call
     // below, and paintWindow is handed a region of the window's own.
@@ -302,10 +322,9 @@ SnowEffect::PaintResult SnowEffect::paintScreen(const KWin::RenderTarget &render
         m_probe.painted(m_paintedRegion);
     }
 
-    // Everything else first: the Flakes go over the whole window stack, and an
-    // enabled Catcher class is Solid, so no Flake is ever behind a window to
-    // begin with (ADR-0003). The Caps are drawn from inside this call, each in
-    // its own Catcher's pass.
+    // Everything else first: by default the Flakes go over the whole window
+    // stack (ADR-0003). The Caps are drawn from inside this call, each in its
+    // own Catcher's pass, and so are Flakes that stay behind windows.
     //
     // KWin 6.8 marks paintScreen() [[nodiscard]] and uses the return value to
     // detect GPU resets: if a downstream effect reports failure the frame is
@@ -319,17 +338,27 @@ SnowEffect::PaintResult SnowEffect::paintScreen(const KWin::RenderTarget &render
     KWin::effects->paintScreen(renderTarget, viewport, mask, region, screen);
 #endif
 
-    // The Flakes of this output and no others. A Flake belongs to one Snowfall
-    // for the whole of its life and never crosses to another (spec: Rendering),
-    // so there is nothing here to clip by output.
-    if (Snowfall *snowfall = m_snowfalls->snowfallFor(screen)) {
-        m_flakePainter->paint(renderTarget, viewport, snowfall->flakes(),
-                              m_settings.flakeStyle, m_settings.tumbleFlakes, m_paintedRegion);
+    if (flakesInFront) {
+        paintFlakes(renderTarget, viewport, screen);
     }
+    // Not left standing for a paintWindow outside any screen's frame.
+    m_flakesBehindPending = false;
 
 #ifdef SNOW_KWIN_PAINT_RETURNS_BOOL
     return true;
 #endif
+}
+
+void SnowEffect::paintFlakes(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport,
+                             KWinOutput *output)
+{
+    // The Flakes of this output and no others. A Flake belongs to one Snowfall
+    // for the whole of its life and never crosses to another (spec: Rendering),
+    // so there is nothing here to clip by output.
+    if (Snowfall *snowfall = m_snowfalls->snowfallFor(output)) {
+        m_flakePainter->paint(renderTarget, viewport, snowfall->flakes(),
+                              m_settings.flakeStyle, m_settings.tumbleFlakes, m_paintedRegion);
+    }
 }
 
 void SnowEffect::keepCapUnoccluded(KWin::EffectWindow *w, KWin::WindowPrePaintData &data)
@@ -390,8 +419,7 @@ SnowEffect::PaintResult SnowEffect::paintWindow(const KWin::RenderTarget &render
     // window. The wallpaper is itself a window -- plasmashell's desktop window,
     // at the bottom of the stack -- so the moment just after it is painted is
     // the only point in a frame that is both. A session with no desktop window
-    // has no wallpaper either and draws no ground Cap, which is the same
-    // consequence ADR-0003 recorded for the Flakes.
+    // has no wallpaper either and draws no ground Cap (ADR-0003).
     if (m_groundCapPending && w->isDesktop()) {
         m_groundCapPending = false;
         if (const Catcher *ground = cappedGround()) {
@@ -399,6 +427,15 @@ SnowEffect::PaintResult SnowEffect::paintWindow(const KWin::RenderTarget &render
             m_capPainter->paint(renderTarget, viewport, viewport.projectionMatrix(), *ground, m_settings, 1.0,
                                 m_paintedRegion);
         }
+    }
+
+    // The same moment, for the same reason, and over the ground's Cap as they
+    // are when drawn in front. This output's own desktop window only: another
+    // one's, painted first in a transformed frame, would have this output's
+    // wallpaper go down over the snow.
+    if (m_flakesBehindPending && w->isDesktop() && w->screen() == m_paintedOutput) {
+        m_flakesBehindPending = false;
+        paintFlakes(renderTarget, viewport, m_paintedOutput);
     }
 
     if (const Catcher *catcher = cappedCatcher(w)) {

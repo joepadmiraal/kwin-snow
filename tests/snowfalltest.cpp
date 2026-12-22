@@ -141,7 +141,6 @@ private Q_SLOTS:
     void landingDoesNotUseUpTheSnowfall();
     void aFlakeCrossingTheSurfaceInOneStepStillLands();
     void aThinCapDoesNotLeak();
-    void blownInFlakesAreDrawnInFrontOfAWindowOrBehindIt();
     void aDisabledClassIsTransparent();
     void aConcealedCatcherIsTransparent();
     void theTopmostCatcherCatchesFirst();
@@ -744,67 +743,6 @@ void SnowfallTest::aThinCapDoesNotLeak()
     // And the Flakes blown in past the side edges are still falling in front of
     // the window, which is not a leak: they never crossed the catching edge.
     QVERIFY(inFrontOfTheWindow > 0);
-}
-
-void SnowfallTest::blownInFlakesAreDrawnInFrontOfAWindowOrBehindIt()
-{
-    // `flakesInFrontOfWindows` is a drawing choice and nothing else: the same
-    // run twice, once each way, has to leave the same snow on the same
-    // Catcher and the Flakes in the same places -- the only difference being
-    // which of them the painter is handed (settings.h).
-    const QRectF frame(s_output.left() + 400, 300, 800, 500);
-
-    const auto run = [&frame](bool inFront, int *drawnOverTheWindow, int *heldBack) {
-        Settings config = settings(5, 5, 10); // a hard wind: this needs Flakes blown sideways
-        config.meltRate = 0;
-        config.flakesInFrontOfWindows = inFront;
-
-        Catcher window(CatcherClass::Window, nullptr, nullptr, frame);
-        QList<Catcher *> catchers{&window};
-
-        Snowfall snowfall(s_output, config, s_seed, s_tumbleSeed);
-        snowfall.setSettings(config);
-
-        const qreal delta = 1.0 / 30.0;
-        for (int frameIndex = 0; frameIndex < 30 * 30; ++frameIndex) {
-            snowfall.step(delta, frameIndex * delta, catchers);
-            window.settle(delta, config);
-
-            for (const Flake &flake : snowfall.flakes()) {
-                if (!frame.contains(flake.x, flake.y)) {
-                    continue;
-                }
-                ++(flake.covered ? *heldBack : *drawnOverTheWindow);
-            }
-        }
-
-        return std::make_pair(window.snowline(), snowfall.flakes());
-    };
-
-    int drawnInFront = 0;
-    int heldBackInFront = 0;
-    const auto [snowInFront, flakesInFront] = run(true, &drawnInFront, &heldBackInFront);
-
-    int drawnBehind = 0;
-    int heldBackBehind = 0;
-    const auto [snowBehind, flakesBehind] = run(false, &drawnBehind, &heldBackBehind);
-
-    // On, which is the default: the gust blows Flakes in past the side edges
-    // and they are drawn falling in front of the window.
-    QVERIFY(drawnInFront > 0);
-    QCOMPARE(heldBackInFront, 0);
-
-    // Off: the same Flakes are there and none of them is drawn.
-    QCOMPARE(heldBackBehind, drawnInFront);
-    QCOMPARE(drawnBehind, 0);
-
-    // And it cost the snow nothing either way.
-    QVERIFY(snowInFront == snowBehind);
-    QCOMPARE(flakesInFront.size(), flakesBehind.size());
-    for (int index = 0; index < flakesInFront.size(); ++index) {
-        QCOMPARE(flakesInFront.at(index).x, flakesBehind.at(index).x);
-        QCOMPARE(flakesInFront.at(index).y, flakesBehind.at(index).y);
-    }
 }
 
 void SnowfallTest::aDisabledClassIsTransparent()

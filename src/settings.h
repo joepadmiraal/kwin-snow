@@ -85,23 +85,19 @@ struct Settings
     int windStrength = 4;
 
     /**
-     * Whether a Flake blown in past the side edge of a Snow Catcher goes on
-     * being drawn while it is over it.
+     * Whether Flakes are drawn over windows and Panels, or only on the desktop
+     * behind them.
      *
-     * A gust carries Flakes sideways, and one that crosses a window's left or
-     * right edge below the line snow settles on has not landed on anything: it
-     * never crossed the catching edge, so it goes on falling (Snowfall::land).
-     * Where it falls is in front of the window, because Flakes paint above the
-     * whole stack (ADR-0003), and that is the wind made visible -- snow
-     * streaming across a window face is the one place the gusts can be seen
-     * doing something to a Flake other than moving it.
+     * A Flake is over a window when a gust blew it in past a side edge, below
+     * the line snow settles on, or when windows are not Solid and it is falling
+     * straight through. On, it is drawn there, in front. Off, the Flakes are
+     * drawn just above the wallpaper, so whatever is stacked over the desktop
+     * hides them.
      *
-     * Switched off, such a Flake is held back from the frame instead, which
-     * reads as it passing behind the window: it disappears at the edge it went
-     * in past and is drawn again where it comes out below. The simulation is
-     * the same either way -- the same Flakes, falling at the same rate, leaving
-     * the same snow on the same Catchers -- so this is a drawing choice and
-     * nothing else.
+     * The simulation is the same either way -- the same Flakes, falling at the
+     * same rate, leaving the same snow on the same Catchers -- so this is a
+     * drawing choice and nothing else. Snow that falls past windows without
+     * settling on them either is this off and `snowOnWindows` off.
      */
     bool flakesInFrontOfWindows = true;
 

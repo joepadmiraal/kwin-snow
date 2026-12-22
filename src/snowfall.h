@@ -184,16 +184,8 @@ private:
      * point alone would let it tunnel through thin snow. A Flake that has ended
      * up inside the snow by some other route counts too; see the implementation
      * for the two ways that happens.
-     *
-     * Also where @a flake is told whether it is behind a Catcher rather than in
-     * front of one (Flake::covered), which is why it is taken by reference. A
-     * Flake blown in past a side edge is not caught -- it never crossed the
-     * catching edge -- and `flakesInFrontOfWindows` is which of the two things
-     * it does instead: fall on in front of the window, or wait to come out
-     * below it. Neither is a change to where it is; only to whether it is
-     * drawn.
      */
-    bool land(Flake &flake) const;
+    bool land(const Flake &flake) const;
 
     /** Slide @a flake back in through the opposite side of the output. */
     void wrap(Flake &flake) const;

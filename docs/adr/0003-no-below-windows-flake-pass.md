@@ -42,3 +42,18 @@ being behind it and keeps the single pass and the independence from
 plasmashell's desktop window. It changes no flake's fall and no catcher's snow
 — `Snowfall::land()` runs the same either way — and a flake that comes down
 onto a window lands on it whichever way the setting is set.
+
+## Superseded in part: there is a behind-windows pass now
+
+Users asked for snow on the desktop only. With `snowOnWindows` off, Flakes fall
+straight through windows, which is the configuration this decision had cut, and
+hiding only the Flakes inside a Solid Catcher did nothing there. So
+`flakesInFrontOfWindows` off now draws the Flakes right after the desktop
+window's own paint, where the ground's Cap already goes down, and KWin's
+back-to-front order does the hiding: rounded corners, translucent windows, menus
+and Panels included. The per-Flake "covered" flag described above is gone.
+
+It is still one pass with no per-window work, and still changes nothing in the
+simulation. The objection about plasmashell's desktop window is answered with a
+fallback: on an output without one, the Flakes are drawn in front as if the
+setting were on, rather than not at all. The default is unchanged.

@@ -281,6 +281,13 @@ QWidget *ConfigModule::buildBasicTab(QWidget *parent)
                              "disappearing in mid-air."));
     form->addRow(i18n("Snowfall:"), density);
 
+    auto *inFront = new QCheckBox(i18n("Falls in front of windows"), page);
+    inFront->setObjectName(boundName(QStringLiteral("flakesInFrontOfWindows")));
+    inFront->setToolTip(i18n("Switch this off to see falling snow only on the desktop: windows and "
+                             "panels hide the snow behind them. Snow still settles on whatever is "
+                             "ticked above; untick Windows as well to keep them clear of it."));
+    form->addRow(QString(), inFront);
+
     // Deliberately absent: the ramp that takes a pile down to nothing across a
     // window's outermost columns. It approximates the rounded corners of a
     // decoration, so it is a correctness fix and there is no version of it
@@ -301,18 +308,6 @@ QWidget *ConfigModule::buildAdvancedTab(QWidget *parent)
     windStrength->setToolTip(i18n("Gusts that every flake answers in its own way. At the lowest "
                                   "setting each flake still sways on its own."));
     form->addRow(i18n("Wind:"), windStrength);
-
-    // What the wind does to a Flake that misses the top edge, which is the only
-    // place a Flake is ever seen over a window: it went in past a side edge,
-    // under the line snow settles on, so nothing caught it. Next to the wind
-    // because there is nothing to choose without one.
-    auto *inFront = new QCheckBox(i18n("Falls in front of windows"), page);
-    inFront->setObjectName(boundName(QStringLiteral("flakesInFrontOfWindows")));
-    inFront->setToolTip(i18n("A gust blows flakes in past the left and right edges of a window or a "
-                             "panel, below the edge that snow settles on. They keep falling in front "
-                             "of it. Switch this off and they pass behind it instead, coming back "
-                             "out below. Either way the snow that settles is the same."));
-    form->addRow(i18n("Blown snow:"), inFront);
 
     auto *shakeOff = new QCheckBox(i18n("Falls off quickly moved windows"), page);
     shakeOff->setObjectName(boundName(QStringLiteral("shakeOffSnow")));

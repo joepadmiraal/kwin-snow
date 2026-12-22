@@ -49,9 +49,9 @@ Two paint sites:
   rises above its window's frame geometry, `prePaintWindow` expands
   `WindowPrePaintData::devicePaint` upward by the maximum depth and calls
   `setTranslucent()`.
-- **Flakes** are drawn in a single `postPaintScreen` pass above everything. See
-  [ADR-0003](../../docs/adr/0003-no-below-windows-flake-pass.md) for why there is
-  no z-order option.
+- **Flakes** are drawn in a single pass: above everything by default, or right
+  after the wallpaper with `flakesInFrontOfWindows` off. See
+  [ADR-0003](../../docs/adr/0003-no-below-windows-flake-pass.md).
 
 Flakes land on `EffectWindow::frameGeometry()`'s top edge, which KWin documents
 as excluding both server-side and client-side drop shadows, so decorated and
@@ -108,6 +108,7 @@ plugins, in two tabs.
 | `tumbleFlakes` | bool | false |
 | `capStyle` | enum: `shaded`, `contour` | `contour` |
 | `density` | real 0.1–10 | 5 |
+| `flakesInFrontOfWindows` | bool | true |
 
 **Advanced** — how it behaves:
 
@@ -115,7 +116,6 @@ plugins, in two tabs.
 | --- | --- | --- |
 | `fallSpeed` | int 1–10 | 5 |
 | `windStrength` | int 0–10 | 4 |
-| `flakesInFrontOfWindows` | bool | true |
 | `shakeOffSnow` | bool | true |
 | `shedReach` | int 10–100, % of window width | 50 |
 | `maxDepth` | int, logical px | 20 |
@@ -133,12 +133,11 @@ Other styles are round and are drawn the same either way.
 4K alike. Wind is noise-driven gusts with per-Flake response, not a constant
 sideways drift.
 
-`flakesInFrontOfWindows` is what a gust does when it blows a Flake past the left
-or right edge of a Snow Catcher, below the edge snow settles on: the Flake never
-crossed the catching edge, so it is not caught, and it is either drawn falling in
-front of the window (true) or held back until it comes out below it (false).
-Nothing else changes between the two — the same Flakes fall at the same rate and
-leave the same snow; it is only whether they are drawn while they are there.
+`flakesInFrontOfWindows` is whether falling Flakes are drawn over windows and
+Panels (true) or only on the desktop behind them (false). Nothing else changes
+between the two — the same Flakes fall at the same rate and leave the same snow.
+With it and `snowOnWindows` both off, snow falls on the desktop only and windows
+stay clear of it.
 
 `shakeOffSnow` is what a window moved quickly sideways does with the snow on it.
 Moved gently it carries its Snowline wherever it goes. Moved faster than a

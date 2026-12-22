@@ -278,10 +278,8 @@ void FlakePainter::paint(const KWin::RenderTarget &renderTarget, const KWin::Ren
     const qreal scale = viewport.scale();
     const int batches = batchesOf(style);
 
-    // A Flake outside the region actually being repainted this pass is exactly
-    // as invisible as a covered one: nothing under it will show it, whether
-    // that is because a window is drawn over it or because nothing here is
-    // touching that pixel at all.
+    // A Flake outside the region actually being repainted this pass cannot be
+    // seen: nothing here is touching that pixel at all.
     const auto visible = [&](const Flake &flake) {
         return logicalClip.contains(flake.x, flake.y);
     };
@@ -290,11 +288,9 @@ void FlakePainter::paint(const KWin::RenderTarget &renderTarget, const KWin::Ren
     // batches are ranges of a single upload rather than each their own. That
     // takes knowing how long each of them is before anything is written, which
     // is what this first pass over the Flakes is for; the second fills it.
-    // A covered Flake is behind a window and is not drawn at all: skipped in
-    // both passes, so it costs no vertices rather than invisible ones.
     std::array<int, s_maxBatches> batchCount{};
     for (const Flake &flake : flakes) {
-        if (flake.covered || !visible(flake)) {
+        if (!visible(flake)) {
             continue;
         }
         ++batchCount[batchOf(flake, style, scale)];
@@ -339,7 +335,7 @@ void FlakePainter::paint(const KWin::RenderTarget &renderTarget, const KWin::Ren
     KWin::GLVertex2D *const vertices = m_vertices.data();
 
     for (const Flake &flake : flakes) {
-        if (flake.covered || !visible(flake)) {
+        if (!visible(flake)) {
             continue;
         }
 

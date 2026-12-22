@@ -149,7 +149,7 @@ QString describeSettings(const Settings &settings)
         parts.append(QStringLiteral("crystals %1")
                          .arg(settings.tumbleFlakes ? QStringLiteral("tumble") : QStringLiteral("spin flat")));
     }
-    parts.append(QStringLiteral("blown flakes %1 windows")
+    parts.append(QStringLiteral("flakes %1 windows")
                      .arg(settings.flakesInFrontOfWindows ? QStringLiteral("in front of")
                                                           : QStringLiteral("behind")));
     parts.append(settings.shakeOffSnow

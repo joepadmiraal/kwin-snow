@@ -32,14 +32,12 @@ namespace Snow
 {
 
 /**
- * Draws the Flakes of one output, above every window.
+ * Draws the Flakes of one output.
  *
- * One pass over the whole population, with no per-window work anywhere: an
- * enabled Snow Catcher class is Solid, so a Flake can never occupy a pixel a
- * window covers, and painting above or below the stack produces the same image
- * (ADR-0003). The pass hangs off SnowEffect::paintScreen() rather than
- * postPaintScreen(), which is the same point in the frame -- after every window
- * -- but is the call KWin hands a render target to.
+ * One pass over the whole population, with no per-window work anywhere. Where
+ * in the frame that pass goes is SnowEffect's to decide: after every window, or
+ * just after the wallpaper and so behind them (ADR-0003,
+ * Settings::flakesInFrontOfWindows).
  *
  * Each shape is rendered once into a texture and then drawn as a quad per
  * Flake, so a few hundred Flakes cost a few hundred quads rather than a few

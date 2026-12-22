@@ -65,17 +65,6 @@ struct Flake
     qreal windResponse = 0;
 
     /**
-     * Whether a Snow Catcher is standing between this Flake and the viewer, so
-     * that it is not drawn this frame.
-     *
-     * Only ever set for a Flake that a gust blew in past a side edge, and only
-     * while `flakesInFrontOfWindows` is off: that is the whole of what the
-     * setting does. Settled once a step by Snowfall::land(), which is where the
-     * Catchers already are, rather than asked again at paint time.
-     */
-    bool covered = false;
-
-    /**
      * Sideways speed of the Flake's own, in logical px/s, on top of the wind
      * and the sway, bled away by drag as it falls.
      *
