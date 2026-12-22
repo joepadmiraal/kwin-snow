@@ -67,8 +67,8 @@ On Arch Linux, install the `.pkg.tar.zst` with `pacman`:
 sudo pacman -U kwin-effect-snow-*.pkg.tar.zst
 ```
 
-For unsupported or newer distributions, [build from source](#build-and-test)
-against that distribution's `kwin-dev` package.
+There is no package for your distribution or release? Then
+[build from source](#build-from-source).
 
 After installation, enable Snow under **System Settings → Desktop Effects →
 Appearance**. KWin may need to be restarted, or you may need to log out and
@@ -81,10 +81,87 @@ provide a stable ABI for third-party native effects, so a Plasma or KWin
 upgrade can require a new package build. These packages are distribution- and
 KWin-line-specific; they are not universal KDE 6 binaries.
 
-## Build and test
+## Build from source
 
-This project is developed on Linux with KDE Plasma, CMake, Ninja, and a C++20
-compiler. Install the build dependencies for your distribution, then run:
+Follow these steps if there is no [package](#supported-platforms) for your
+distribution. You need KWin 6.3 or newer, Qt 6.8 or newer, and KDE Frameworks
+6.13 or newer.
+
+### 1. Install the build dependencies
+
+Debian, Ubuntu, and distributions based on them:
+
+```sh
+sudo apt install build-essential cmake ninja-build pkg-config \
+    extra-cmake-modules libdrm-dev libwayland-dev wayland-protocols \
+    qt6-base-dev qt6-declarative-dev kwin-dev \
+    libkf6config-dev libkf6configwidgets-dev libkf6coreaddons-dev \
+    libkf6i18n-dev libkf6kcmutils-dev libkf6windowsystem-dev
+```
+
+Fedora:
+
+```sh
+sudo dnf install cmake ninja-build gcc-c++ extra-cmake-modules \
+    libdrm-devel libepoxy-devel \
+    qt6-qtbase-devel qt6-qtdeclarative-devel kwin-devel \
+    kf6-kconfig-devel kf6-kconfigwidgets-devel kf6-kcoreaddons-devel \
+    kf6-ki18n-devel kf6-kcmutils-devel kf6-kwindowsystem-devel
+```
+
+Arch Linux and distributions based on it:
+
+```sh
+sudo pacman -S --needed base-devel cmake ninja extra-cmake-modules \
+    qt6-base qt6-declarative vulkan-headers kwin \
+    kconfig kconfigwidgets kcoreaddons ki18n kcmutils kwindowsystem
+```
+
+On other distributions, install a C++20 compiler, CMake, Ninja, and the
+development packages for:
+
+- KWin
+- Extra CMake Modules (ECM)
+- Qt 6: Base and Declarative
+- KDE Frameworks 6: Config, ConfigWidgets, CoreAddons, I18n, KCMUtils, and WindowSystem
+
+If one is missing, the next step stops and names it.
+
+### 2. Build and install
+
+Run this from the root of the source tree:
+
+```sh
+cmake -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release \
+    -DBUILD_TESTING=OFF -DCMAKE_INSTALL_PREFIX=/usr \
+    -DSNOW_QT_PLUGIN_DIR="$(qmake6 -query QT_INSTALL_PLUGINS)"
+cmake --build build-release
+sudo cmake --install build-release
+```
+
+This installs two files into the system's Qt plugin directory, which is where
+KWin looks for effects. Log out and back in, then enable Snow under **System
+Settings → Desktop Effects → Appearance**.
+
+### After a KWin upgrade
+
+Snow only loads into the KWin version it was built against. If it disappears
+after a Plasma upgrade, delete the `build-release` directory, repeat step 2,
+and log out and back in.
+
+### Uninstall
+
+Keep the `build-release` directory if you want to uninstall this way, because it
+holds the list of installed files:
+
+```sh
+sudo xargs rm < build-release/install_manifest.txt
+```
+
+## Development
+
+To work on Snow itself, install the [build dependencies](#1-install-the-build-dependencies),
+then make a debug build and run the tests:
 
 ```sh
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
@@ -92,10 +169,10 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-The complete dependency list and development workflow are in
+The full development workflow is described in
 [`docs/development.md`](docs/development.md).
 
-## Try changes safely
+### Try changes safely
 
 Because this is a compositor plugin, the recommended development loop uses a
 nested KWin session rather than the live desktop:

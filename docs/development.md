@@ -1,5 +1,13 @@
 # Developing the Snow effect
 
+## Dependencies
+
+The packages to install on Debian/Ubuntu, Fedora, and Arch Linux are listed in
+the [README](../README.md#1-install-the-build-dependencies).
+
+ConfigWidgets, I18n and KCMUtils are the configuration module's alone: it is a
+widget dialog and the effect is not, so nothing KWin loads links a toolkit.
+
 ## Build
 
 ```sh
@@ -21,17 +29,6 @@ every Qt library path, and resolves an effect's configuration module in the
 sibling `kwin/effects/configs` namespace. `~/.local/...` is **not** a Qt library
 path by default, so it has to be named in `QT_PLUGIN_PATH`. Both loops below
 handle that.
-
-On a Debian or Ubuntu system the build needs, beyond a compiler and CMake:
-
-```sh
-sudo apt install kwin-dev extra-cmake-modules qt6-base-dev qt6-declarative-dev \
-    libkf6config-dev libkf6coreaddons-dev libkf6windowsystem-dev \
-    libkf6kcmutils-dev libkf6configwidgets-dev libkf6i18n-dev
-```
-
-The last three are the configuration module's alone: it is a widget dialog and
-the effect is not, so nothing KWin loads links a toolkit.
 
 The plugin is built against whatever `kwin-dev` is installed — 6.6.6 here — and
 will need a rebuild, occasionally a source fix, on each KWin minor bump. That is
